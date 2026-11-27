@@ -1,5 +1,39 @@
 # Änderungen
 
+## 1.0.3 – Parabelschablone, Xcode 27 (November 2026)
+
+- **Parabelschablone** (neues Gerät in der Werkzeugleiste, kostenlos wie alle Werkzeuge):
+  Normalparabel y = x² mit 1 cm als Einheit, bis x = ±3 cm. Verschieben und drehen wie das
+  Geodreieck (ein Finger, zwei Finger, Drehgriff, Winkel eintippen); der Scheitel rastet auf
+  Punkte ein, Drehpunkt ist der Scheitel. Um 180° gedreht öffnet sie nach unten
+  - Mit Bleistift oder Marker außen an der Kurve entlangfahren zeichnet die Parabel – genau auf
+    der Kurve, Enden rasten auf Punkte bzw. ganze Millimeter in x-Richtung
+  - Punkt-Werkzeug an der Kurve: Punkt genau auf der Parabel, ebenfalls auf ganze Millimeter
+  - Aufdruck: Symmetrieachse mit cm-Teilung, Marken je halben Zentimeter an der Kurve,
+    Hilfslinien bei y = 1 und y = 4
+  - Speichern, PDF, QR-Code, Radierer und Rückgängig wie bei jedem Strich
+  - **Konstruktionsbeschreibung:** eigener Schritt, z. B. „Lege den Scheitel der Parabelschablone
+    auf S und zeichne die nach oben geöffnete Normalparabel.“ (auch im Lückentext und beim Vorlesen)
+  - **Wiedergabe und Video:** die Schablone gleitet an den Scheitel, dann entsteht die Kurve
+- **QR-Codes nacheinander:** Wird derselbe Link zweimal schnell geöffnet (zweimal „In Zirkelwerk
+  öffnen“ getippt), entsteht nur noch ein Blatt; zwei verschiedene Links kurz hintereinander gehen
+  nicht mehr verloren
+- **Übungen** (neuer Reiter im Labor, kostenlos): je Gerät eine kurze Anleitung und
+  Grundlagenübungen mit „Prüfen“, gestuften Hilfen, Vorführung und Zufallswerten
+  - Geodreieck: Strecke abmessen, Senkrechte, Parallele im Abstand, Winkel antragen
+  - Zirkel: Kreis mit Radius, Strecke abgreifen und abtragen, Sechseck im Kreis
+  - Parabelschablone: Normalparabel, verschobene Parabel (z. B. y = (x − 2)² + 1), nach unten
+    geöffnet (y = −x² + 3), Punkt auf der Parabel markieren – mit Koordinatensystem
+  - Gezielte Rückmeldungen, z. B. „Das ist der Durchmesser“, „falsche Gradskala“, „Vorzeichen“
+  - „Selbst konstruieren“ legt das passende Gerät gleich bereit
+  - Ohne Vollversion öffnet das Labor bei den Übungen; die übrigen Bereiche zeigen ein Schloss
+  - Übungsblätter zählen nicht zu den 3 freien Blättern; von Vorführungen bleibt nur die letzte
+  - QR-Codes für Übungen (Vollversion), ältere App-Versionen melden „bitte aktualisieren“
+- Parabelschablone: Scheitel rastet auf Karopapier an den Kästchenecken ein
+- Wiedergabe: Die Ausgangsfigur einer Aufgabe erscheint sofort (ohne Lineal für jede Linie)
+- **iOS mit Xcode 27 gebaut** (iOS-27-SDK; Apple verlangt es ab April 2027), cordova-ios 8.2.0:
+  Ein QR-Code, der die geschlossene App startet, kommt jetzt sicher in der App an
+
 ## 1.0.2 – Präsentieren, Teilen, dichtere QR-Codes (November 2026)
 
 - **Präsentationsmodus** (Vollversion, neues Bildschirm-Symbol oben): Vorführen am Beamer oder

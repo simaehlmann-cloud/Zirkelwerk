@@ -34,9 +34,9 @@ PY
 
 pruefe "Übersetzung fehlt"          validate.js index.html "toolEraser: 'Eraser'," ""
 pruefe "Platzhalter verschieden"    validate.js index.html "defaultSheetName: 'Sheet {n}'" "defaultSheetName: 'Sheet'"
-pruefe "Version auseinander"        validate.js config.xml 'version="1.0.2"' 'version="1.0.3"'
-pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10002"' 'android-versionCode="10003"'
-pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.2" "zirkelwerk-1.0.1"
+pruefe "Version auseinander"        validate.js config.xml 'version="1.0.3"' 'version="1.0.4"'
+pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10003"' 'android-versionCode="10004"'
+pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.3" "zirkelwerk-1.0.2"
 pruefe "Rechtstext ohne docs/"      validate.js datenschutz.html "Stand: Oktober 2026" "Stand: November 2026"
 pruefe "Unbekanntes Symbol"         validate.js index.html 'data-icon="ruler"' 'data-icon="lineal"'
 pruefe "Handler fehlt"              validate.js index.html "onclick=\"openHelp()\"" "onclick=\"openHilfe()\""
@@ -86,7 +86,7 @@ pruefe "QR: Formatinfo falsch"       coretest.js index.html "^ 0x5412" "^ 0x5413
 pruefe "QR: Reed-Solomon falsch"     coretest.js index.html "root = qrMul(root, 2);" "root = qrMul(root, 3);"
 pruefe "QR: Blöcke falsch verschränkt" coretest.js index.html "if (i !== shortLen - eccLen || j >= nShort) cw.push(b[i]);" "cw.push(b[i]);"
 pruefe "QR: Maske nicht gewählt"     coretest.js index.html "if (p < bestP) { bestP = p; best = m; }" "if (m === 0) { bestP = p; best = m; }"
-pruefe "Link: neuere Version egal"   coretest.js index.html "if (v > LINK_V) return { ok: false, err: 'newer' };" ""
+pruefe "Link: neuere Version egal"   coretest.js index.html "  if (v > (m[1].toLowerCase() === 'a' ? LINK_V_TASK : LINK_V)) return { ok: false, err: 'newer' };" ""
 pruefe "Link: Aufgabe ungeprüft"     coretest.js index.html "const task = sanitizeTask({ kind: q.k, given });" "const task = { kind: q.k, given };"
 pruefe "Link: Freihand zerstört"     coretest.js index.html "abs.push(k < 2 ? n : abs[k - 2] + n)" "abs.push(n)"
 pruefe "Link: Abgriff verloren"      coretest.js index.html "mm.rs = { t: 'taken', p: mm.rs.p.map(n => 'q' + n) };" ""
@@ -95,7 +95,7 @@ pruefe "Herkunft ungeprüft"          coretest.js index.html "/^[0-9a-z]{1,13}$/
 pruefe "Zahlen stehen kopf"          coretest.js index.html "function textFlip(rot) { return Math.cos(rot) < -1e-9; }" "function textFlip(rot) { return false; }"
 pruefe "iPhone-Maß falsch"           coretest.js index.html "'390x844': 460 / 3, '393x852': 460 / 3," "'390x844': 460 / 3, '393x852': 326 / 2,"
 pruefe "XR und XS Max verwechselt"   coretest.js index.html "dpr >= 3 ? 458 / 3 : 326 / 2" "458 / 3"
-pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.2" "Stand 1.0.1"
+pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.3" "Stand 1.0.2"
 pruefe "Diagnose: Skala übersehen"  coretest.js index.html "if (near(got, 180 - want, T) && Math.abs(want - 90) > 4) return { why: 'scale' };" ""
 pruefe "Diagnose: Tausch übersehen"  coretest.js index.html "if (near(got, g[o], T) && near(meas[o], want, T)) return { why: 'swap', other: o };" ""
 pruefe "Hilfe: Spiegelung ignoriert" coretest.js index.html "for (const flip of [1, -1])" "for (const flip of [1])"
@@ -168,6 +168,37 @@ pruefe "Kongruent ohne Spiegelbild"       coretest.js index.html "for (const dir
 pruefe "Kongruent ohne Winkel"            coretest.js index.html "if (Math.abs(a.A[i] - b.A[j]) > 1e-6 || Math.abs(a.L[i] - b.L[jl]) > tolL) ok = false;" "if (Math.abs(a.L[i] - b.L[jl]) > tolL) ok = false;"
 pruefe "Bewertung ohne Plugin"            validate.js config.xml '<plugin name="cordova-launch-review" spec="4.2.0" />' ""
 pruefe "Präsentation verstärkt auch PDF"  smoketest.js index.html "(ctx === ctxBase || ctx === ctxOver) ? PRESENT_BOOST : 1;" "true ? PRESENT_BOOST : 1;"
+# 1.0.3: Parabelschablone
+pruefe "Parabel: Kubik falsch"            coretest.js index.html "const a = PARAB.a, A = 2 * a * a, B = 1 + 2 * a * py;" "const a = PARAB.a, A = 2 * a * a, B = 1 + a * py;"
+pruefe "Parabel: nur ein Startwert"       coretest.js index.html "  if (B < 0) { const r = Math.sqrt(-B / A); starts.push(r * 1.2, -r * 1.2); }" ""
+pruefe "Parabel: Normale falsch herum"    coretest.js index.html "const nx = 2 * PARAB.a * u / nl, ny = 1 / nl;   // nach außen" "const nx = -2 * PARAB.a * u / nl, ny = -1 / nl;   // nach außen"
+pruefe "Parabel: Strich zu grob"          coretest.js index.html "  return simplify(pts, 0.02);" "  return simplify(pts, 0.2);"
+pruefe "Parabel: Oberkante fehlt"         coretest.js index.html "l.y >= -PARAB.depth && l.y <= -PARAB.a * l.x * l.x" "l.y <= -PARAB.a * l.x * l.x"
+pruefe "Parabel: alte Reihenfolge weg"    coretest.js index.html "d.order = ['parab'].concat(raw.order);" "d.order = d.order;"
+pruefe "Parabel: Scheitel rastet nicht"   smoketest.js index.html "  if (kind === 'geo' || kind === 'parab') {" "  if (kind === 'geo') {"
+pruefe "Parabel: kein Einrasten auf mm"   smoketest.js index.html "  return { u: clamp(Math.round(u), -PARAB.half, PARAB.half), pt: null };" "  return { u, pt: null };"
+pruefe "Parabel: Kante nicht erkannt"     smoketest.js index.html "eh.parab ? beginParab(base, eh) : beginEdge(base, eh, w)" "beginEdge(base, eh, w)"
+pruefe "Links: gleichzeitig verarbeitet"  smoketest.js index.html "  if (linkBusy) return;" ""
+pruefe "Links: zweiter überschreibt"      smoketest.js index.html "  linkQueue.push(String(url || ''));" "  linkQueue.length = 0; linkQueue.push(String(url || ''));"
+pruefe "Parabel: Vorfilter zu eng"        smoketest.js index.html "if (Math.abs(c.x - a.x) > alongTol + lineTol || Math.abs(c.y - a.y) > alongTol + lineTol) continue;" "if (Math.abs(c.x - a.x) > 0.01 || Math.abs(c.y - a.y) > 0.01) continue;"
+pruefe "Parabel: Markierung ungeprüft"    coretest.js index.html "    if (h.over > 0.5 || Math.abs(h.s) > PARAB_META_TOL) return false;" ""
+pruefe "Parabel: oben/unten vertauscht"   coretest.js index.html "(up ? 'd_parabUp' : down ? 'd_parabDown' : 'd_parab')" "(up ? 'd_parabDown' : down ? 'd_parabUp' : 'd_parab')"
+pruefe "Parabel: Teile getrennt"          coretest.js index.html "if (prev && prev.kind === 'parab' && !pending.length" "if (false && prev && prev.kind === 'parab' && !pending.length"
+pruefe "Parabel: Wiedergabe ohne Schablone" smoketest.js index.html "      pbMovePhase('parab', parabInstOf(o.m), 600)," ""
+pruefe "Parabel: Strich ohne Markierung"  smoketest.js index.html ", m: parabMeta(doc.inst.parab) }]);" " }]);"
+# 1.0.3: Übungen
+pruefe "Übung: Parallele Seite vertauscht" coretest.js index.html "      const side = p => (p.x - a.x) * Math.sin(ang) - (p.y - a.y) * Math.cos(ang);" "      const side = p => -((p.x - a.x) * Math.sin(ang) - (p.y - a.y) * Math.cos(ang));"
+pruefe "Übung: Parabel Länge ungeprüft"    coretest.js index.html "    if (lo > -19.5 || hi < 19.5) return { ok: false, issues: [{ k: 'ex_pbShort' }] };" ""
+pruefe "Übung: Sechseck zu großzügig"      coretest.js index.html "      if (dirs.size >= 6) return { ok: true, issues: [] };" "      if (dirs.size >= 4) return { ok: true, issues: [] };"
+pruefe "Übung: Durchmesser nicht erkannt"  coretest.js index.html "      if (Math.abs(best.r - 2 * g.r) <= EX_TOL.r) is.why = 'ex_diam';" "      if (false) is.why = 'ex_diam';"
+pruefe "Übung: Beschriftung nicht gegeben" coretest.js index.html "      else if (o.m && o.m.giv === true) tx.m = { giv: true };" ""
+pruefe "Übung: Link-Fassung 3 fehlt"       coretest.js index.html "const LINK_V_TASK = 3;" "const LINK_V_TASK = 2;"
+pruefe "Übung: Blätter zählen mit"         smoketest.js index.html "filter(d => !d.exDemo && !(d.task && isExKind(d.task.kind))).length" "length"
+pruefe "Übung: Labor gesperrt"             smoketest.js index.html "  if (!canUseLab()) labState.mode = 'ex';" "  if (!canUseLab()) return showPaywall('lab');"
+pruefe "Übung: Bereiche offen"             smoketest.js index.html "  if (m !== 'ex' && !canUseLab()) { showPaywall('lab'); return; }" ""
+pruefe "Übung: Vorführungen sammeln sich"  smoketest.js index.html "      await dbDel(old.id);" ""
+pruefe "Übung: Scheitel nicht aufs Karo"   smoketest.js index.html "        if (dist(inst.x, inst.y, gx, gy) <= tol) {" "        if (false) {"
+pruefe "Übung: Gerät liegt nicht bereit"   smoketest.js index.html "  if (grp && !doc.inst[grp].on) toggleInstrument(grp);" ""
 echo ""
 echo "Gegenprobe: $erkannt von $gesamt Mutationen erkannt."
 if [ ${#blind[@]} -gt 0 ]; then printf '  blind: %s\n' "${blind[@]}"; exit 1; fi

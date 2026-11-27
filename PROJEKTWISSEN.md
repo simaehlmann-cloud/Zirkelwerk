@@ -1,4 +1,4 @@
-# Zirkelwerk – Projektwissen, Stand 1.0.2 (Präsentieren, Teilen, dichte QR-Codes)
+# Zirkelwerk – Projektwissen, Stand 1.0.3 (Parabelschablone, Xcode 27)
 
 ## Entscheidungen
 
@@ -387,6 +387,66 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
 - Auf Gerät prüfen: Bewertungsdialog (TestFlight zeigt ihn nie – erst im Store), Android
   In-App-Review (nur bei Installation aus Play), Lesbarkeit am Beamer, Zeigestift mit Pencil,
   Scannen von Version-32-Codes vom Beamer, CI-Build mit den zwei neuen Plugins.
+
+## 1.0.3 – Parabelschablone, Xcode 27
+
+- **Parabelschablone** `inst.parab` `{on, x, y, rot}` (Kern `PARAB` = half 30, depth 90, a 0,1,
+  handle 62): lokal Scheitel im Ursprung, Kurve y = −x²/10 (mm), Kunststoff = Inneres bis
+  y = −90. `parabNearestU` (Kubik 2a²u³ + (1 + 2a·py)u − px = 0, Newton von mehreren Starts –
+  tief innen drei Lösungen), `parabHit` → u (begrenzt), s (> 0 außen), over (Überstand in x),
+  `parabContains`, `parabPoint`, `parabStrokePts` (Schritt 0,25 mm, `simplify` 0,02 mm).
+- Reihenfolge `INST_ORDER` = ruler, geo, parab, compass; `INST_FLAT` = Geräte mit Kanten.
+  Alte Blätter (drei Einträge) behalten ihre Reihenfolge, parab kommt nach unten.
+- `hitEdges` liefert für die Parabel `{kind:'parab', parab:true, u, s}` (Treffer nur bis 0,5 mm
+  Überstand). Geste `pedge` (`beginParab/moveParab/finishParab`): Strich als gewöhnliches
+  `stroke` (keine Schnittpunkte, keine Beschreibung). Einrasten `parabSnapU`: Fangpunkt nahe der
+  Kurve, sonst u auf ganze mm. Punkt-Werkzeug über `pointPos` genauso. Verschieben: nur der
+  Scheitel rastet (`snapInstPosition`), Drehung wie Geodreieck (um den Scheitel).
+  Winkelanzeige `#chipParab` unter dem Scheitel. Icon `parab`, Texte `instParab`, `ariaParab`,
+  `helpParab(T)`.
+- **Markierung** `m = {via:'parab', p:[x, y, rot]}` (`parabMeta`: Scheitel auf 1/10000 mm, Drehung
+  normalisiert auf 6 Stellen). `sanitizeObject` übernimmt sie nur, wenn alle Punkte auf dieser
+  Parabel liegen (`parabMetaOk`, 0,3 mm – QR v2 rundet auf 0,1 mm), Planfigur geht vor. Radierer-
+  Teile behalten sie (`cutPiece`). Ältere Versionen verwerfen sie → gewöhnlicher Strich.
+- **Beschreibung:** Schritt `parab` (nur deckend, Marker = kein Schritt), Teile mit gleichem `p`
+  ein Schritt, später benannter Scheitelpunkt gehört dazu. Texte `d_parab(U)(Up|Down)`,
+  `s_parab`, `s_vertex`; oben = Drehung 0 (Bildschirm-y nach unten). Lückentext-Wörter ergänzt.
+- **Wiedergabe:** `pbPhases` → `pbMovePhase('parab', parabInstOf(m))`, dann der Strich (über der
+  Schablone gezeichnet, wie Strecken über dem Lineal). `PB.inst.parab`.
+- **Links nacheinander** (`linkQueue`, `drainLinks`, `linkBusy`): vorher überschrieb ein zweiter
+  Link `pendingLink`, und zwei gleiche liefen parallel (doppeltes Blatt). Bewusst ohne Zeitsperre
+  (zweites Scannen einer Rückmeldung soll die Rückfrage zeigen). Höchstens 20 in der Schlange.
+- `parabSnapU`: Vorfilter der Fangpunkte (Kasten um den Stift) – vorher Newton für jeden Punkt.
+- **Übungen** (`EX_GROUPS` geo/compass/parab, `EX_KINDS` xlen, xsenk, xpar, xwin, xcirc, xcopy,
+  xhex, xnorm, xshift, xdown, xpoint; `EX_TASKS` in `GEO_TASKS` eingehängt, `FIX_KINDS` =
+  Grundkonstruktionen + Übungen, `taskBase` für xsenk → senk). Je Art: keys, valid, random,
+  start, solution, params (Werte mit Einheit für Texte, `exFmt`), check(g, mine) → issues
+  `ex_*` (Texte `chk_ex_*`, Kurzform `res_ex_*`, Diagnosen `why_ex_*`), Hilfe `hint_<art>`,
+  Titel `ex_<art>`, Anleitung `guide_<gruppe>`. Parabel-Prüfung `exCheckParab`: Scheitel ±1 mm,
+  Drehung ±2°, mindestens x = ±2 cm um den Scheitel, gespiegelter Scheitel → `ex_sign`.
+  Koordinatensystem `exAxes` (Achsen, Striche, Texte mit `m.giv`; sanitize behält giv jetzt auch
+  bei Text und Strich). Gegebene Parabel (xpoint) = Strich mit giv + Parabel-Markierung.
+- Labor: Reiter `labMode_ex` (vorne), `labState.exGroup/exKind/exGiven`, `labRenderEx`,
+  `labDrawPreview`. Ohne Vollversion: `openLab` → Übungen, übrige Reiter `.locked` → Paywall,
+  QR-Code einer Übung gesperrt (`labQr`). `labSelf` blendet das Gerät ein (xpoint: Punkt-Werkzeug).
+- Blattgrenze `countSheets()`: ohne Blätter mit Übungs-Aufgabe und ohne `exDemo`
+  (Vorführung/Lösung einer Übung; beim nächsten Mal gelöscht, offenes Blatt vorher losgelassen
+  wie in `deleteSheet`). Kopie eines Blatts: `exDemo = false`.
+- Links: Übungen als `v=3` (`LINK_V_TASK` = 3 nur für a-Links; Blätter/Rückmeldungen weiter
+  `LINK_V` = 2) → ältere Apps melden „neuer“.
+- Fortschritt/Hilfen (`taskProgress`, `stepDone`): Parabelstriche zählen; Scheitelpunkt (say `xS`)
+  gilt auch als erledigt, wenn eine Parabel dort ihren Scheitel hat.
+- Wiedergabe: Objekte der Ausgangsfigur (`m.giv`) erscheinen sofort, ohne Gerät.
+- Parabel-Scheitel rastet auf Karo (5 mm) ein, wenn kein Fangpunkt näher ist.
+- **iOS-Build mit Xcode 27:** `runs-on: xcode-27` (GitHub benennt die macOS-Abbilder seit
+  Xcode 27 nach der Xcode-Fassung), Auswahl nur fertiger Fassungen `Xcode_27.<n>.app`, SDK ≥ 27
+  geprüft. Apple: ab April 2027 Pflicht; mit dem 27er-SDK startet nur, wer den
+  Szenen-Lebenszyklus nutzt. cordova-ios 8 hat `SceneDelegate` (Weiterleitung geöffneter Links
+  an `handleOpenURL`); 8.2.0 liefert Kaltstart-Links erst nach dem Laden der Seite – mit 8.1.1
+  gingen sie verloren (apache/cordova-ios #1671), QR-Code bei geschlossener App öffnete nur die App. CI prüft
+  `UIApplicationSceneManifest` mit Scene-Delegate, ein Fenster, `openURLContexts`.
+- Auf Gerät prüfen: Start unter iOS 27 (TestFlight), QR-Code bei geschlossener App (Kaltstart),
+  Teilen-Blatt und Bewertungsdialog unter Szenen, Parabel mit Pencil und Finger.
 
 ## Offen
 

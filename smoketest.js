@@ -15,6 +15,7 @@ const { startServer, launch } = require('./testlib');
 let passed = 0, failed = 0;
 const fails = [];
 function ok(cond, name, extra) {
+  if (process.env.ZW_LOG) console.log((cond ? 'OK  ' : 'BAD ') + name);
   if (cond) { passed++; }
   else { failed++; fails.push(name + (extra !== undefined ? '  → ' + JSON.stringify(extra) : '')); }
 }
@@ -1070,9 +1071,22 @@ async function main() {
       await page.evaluate(l => window.handleOpenURL(l), link);
       await page.waitForTimeout(400);
       ok((await cnt()) === n0 + 1 && (await page.evaluate(() => window.__zw.doc.id)) === firstId && (await page.textContent('#toast')).includes('schon'), 'Zweites Scannen öffnet dasselbe Blatt statt eines neuen');
+      /* 1.0.3: Links kommen nacheinander dran – derselbe Link doppelt (zweimal
+         „Öffnen“ getippt) gibt ein Blatt, zwei verschiedene schnell nacheinander
+         gehen beide nicht verloren */
+      await page.evaluate(() => { const l = 'zirkelwerk://a?v=1&k=sss&c=50&b=40&a=30'; window.handleOpenURL(l); window.handleOpenURL(l); });
+      await page.waitForFunction(() => window.__zw.doc.task && window.__zw.doc.task.kind === 'sss', null, { timeout: 5000 });
+      await page.waitForTimeout(600);
+      ok((await cnt()) === n0 + 2, 'Derselbe Link zweimal schnell: nur ein neues Blatt', await cnt());
+      await page.evaluate(() => { window.handleOpenURL('zirkelwerk://a?v=1&k=wsw&c=50&alpha=40&beta=60'); window.handleOpenURL('zirkelwerk://a?v=1&k=ssw&c=50&a=60&alpha=50'); });
+      await page.waitForFunction(() => window.__zw.doc.task && window.__zw.doc.task.kind === 'ssw', null, { timeout: 5000 });
+      await page.waitForTimeout(400);
+      ok((await cnt()) === n0 + 4, 'Zwei verschiedene Links schnell nacheinander: beide angelegt, keiner verloren', await cnt());
+      await page.evaluate(l => window.handleOpenURL(l), link);   // zurück zur ersten Aufgabe
+      await page.waitForFunction(id => window.__zw.doc.id === id, firstId, { timeout: 5000 });
       await page.evaluate(() => window.handleOpenURL('zirkelwerk://a?v=1&k=sws&c=60&b=45&alpha=500'));
       await page.waitForTimeout(300);
-      ok((await cnt()) === n0 + 1 && (await page.textContent('#toast')).includes('keine gültige'), 'Ungültiger Link: Hinweis, kein Blatt');
+      ok((await cnt()) === n0 + 4 && (await page.textContent('#toast')).includes('keine gültige'), 'Ungültiger Link: Hinweis, kein Blatt');
       await page.evaluate(() => window.handleOpenURL('zirkelwerk://a?v=9&k=sws&c=60&b=45&alpha=50'));
       await page.waitForTimeout(300);
       ok((await page.textContent('#toast')).includes('neueren'), 'Link aus neuerer Version: Hinweis zum Aktualisieren');
@@ -1214,6 +1228,170 @@ async function main() {
     await page.click('#labPanel header .tb');
     await page.click('[aria-label="Settings"]'); await page.click('#choiceLangDe'); await page.click('#settingsPanel header .tb');
 
+    }
+    /* ---------- 1.0.3: Parabelschablone ---------- */
+    {
+      await page.evaluate(() => newSheet());
+      await page.waitForFunction(() => window.__zw.doc && window.__zw.doc.objects.length === 0, null, { timeout: 3000 });
+      ok(await page.isVisible('[data-inst="parab"]') && (await page.getAttribute('[data-inst="parab"]', 'aria-label')) === 'Parabelschablone', 'Parabel: Knopf in der Werkzeugleiste, Name für VoiceOver');
+      /* Punkt S(2|−1) als Ziel für den Scheitel */
+      await page.evaluate(() => addObjects([{ type: 'point', x: 20, y: 10, label: 'S', ld: 7, c: '#3b3f45' }]));
+      await page.click('[data-inst="parab"]');
+      let P = (await inst(page)).parab;
+      ok(P.on && (await page.getAttribute('[data-inst="parab"]', 'aria-pressed')) === 'true' && (await inst(page)).order.slice(-1)[0] === 'parab', 'Parabel: eingeblendet und oben');
+      /* Im Inneren greifen und so ziehen, dass der Scheitel knapp neben S landet */
+      const grabP = await page.evaluate(() => locToWorld(window.__zw.doc.inst.parab, 0, -40));
+      await page.click('[data-tool="hand"]');
+      await stroke(page, 'touch', line([grabP.x, grabP.y], [grabP.x + (20.9 - P.x), grabP.y + (9.3 - P.y)], 14), 81);
+      P = (await inst(page)).parab;
+      ok(near(P.x, 20) && near(P.y, 10) && near(P.rot, 0), 'Parabel: Scheitel rastet auf S', P);
+      ok(await page.isVisible('#chipParab') && (await page.textContent('#chipParab')).includes('0°'), 'Parabel: Winkelanzeige beim Anfassen');
+      /* Mit dem Stift außen an der Kurve entlang: von x ≈ −1,5 cm bis x ≈ 2,5 cm */
+      await page.click('[data-tool="pencil"]');
+      const path = await page.evaluate(() => { const out = []; const g = window.__zw.doc.inst.parab; for (let i = 0; i <= 40; i++) { const u = -15.3 + 40.1 * i / 40; const n = Math.hypot(0.2 * u, 1); out.push([0, 0].map((_, k) => { const l = { x: u + 0.2 * u / n * 1.2, y: -0.1 * u * u + 1.2 / n }; const w = locToWorld(g, l.x, l.y); return k ? w.y : w.x; })); } return out; });
+      await stroke(page, 'pen', path);
+      let o = await objs(page);
+      const st = o.filter(x => x.type === 'stroke').pop();
+      const chk = await page.evaluate(s => {
+        const g = window.__zw.doc.inst.parab, n = s.pts.length;
+        const a = worldToLoc(g, s.pts[0], s.pts[1]), b = worldToLoc(g, s.pts[n - 2], s.pts[n - 1]);
+        let off = 0; for (let i = 0; i < n; i += 2) { const l = worldToLoc(g, s.pts[i], s.pts[i + 1]); off = Math.max(off, Math.abs(l.y + 0.1 * l.x * l.x)); }
+        return { a, b, off, n: n / 2 };
+      }, st);
+      ok(st && o.length === 2 && near(chk.a.x, -15, 1e-9) && near(chk.b.x, 25, 1e-9) && chk.off < 1e-9, 'Parabel: Strich genau auf y = x², Enden auf ganze mm (−1,5 … 2,5 cm)', chk);
+      /* In Weltmaß: (−1,5 | 2,25) und (2,5 | 6,25) cm vom Scheitel S aus */
+      ok(near(st.pts[0], 5, 1e-9) && near(st.pts[1], 10 - 22.5, 1e-9) && near(st.pts[st.pts.length - 2], 45, 1e-9) && near(st.pts[st.pts.length - 1], 10 - 62.5, 1e-9), 'Parabel: Punkte der verschobenen Parabel stimmen', st.pts.slice(0, 2).concat(st.pts.slice(-2)));
+      ok(st.m && st.m.via === 'parab' && st.m.p.join() === '20,10,0', 'Parabel: Strich trägt Scheitel und Drehung', st.m);
+      const pst = await page.evaluate(() => window.__zw.steps().map(s => s.text));
+      ok(pst.length === 2 && pst[1] === 'Lege den Scheitel der Parabelschablone auf S und zeichne die nach oben geöffnete Normalparabel.', 'Parabel: eigener Schritt in der Konstruktionsbeschreibung', pst);
+      /* Wiedergabe: Die Schablone gleitet an den Scheitel, dann entsteht die Kurve */
+      await page.evaluate(() => pbNext());
+      await page.waitForFunction(() => window.__zw.PB.on && !window.__zw.PB.anim && window.__zw.PB.cur === 1, null, { timeout: 4000 });
+      await page.evaluate(() => pbNext());
+      await page.waitForFunction(() => window.__zw.PB.anim && window.__zw.PB.anim.ph === 1, null, { timeout: 4000 });
+      const pbI = await page.evaluate(() => JSON.parse(JSON.stringify(window.__zw.PB.inst.parab)));
+      ok(pbI && near(pbI.x, 20, 1e-9) && near(pbI.y, 10, 1e-9) && near(pbI.rot, 0, 1e-9), 'Parabel: Wiedergabe legt die Schablone mit dem Scheitel auf S', pbI);
+      await page.waitForFunction(() => !window.__zw.PB.anim, null, { timeout: 5000 });
+      await page.evaluate(() => pbExit());
+      await page.click('#btnUndo');
+      ok((await objs(page)).length === 1, 'Parabel: Rückgängig nimmt den Strich zurück');
+      await page.click('#btnRedo');
+      /* Anfang knapp neben dem Scheitel: rastet auf S (Fangpunkt vor ganzen mm) */
+      const nearS = await page.evaluate(() => { const g = window.__zw.doc.inst.parab; return [0.8, -3, -6, -9].map(u => { const w = locToWorld(g, u, -0.1 * u * u + 1); return [w.x, w.y]; }); });
+      await stroke(page, 'pen', nearS);
+      const sS = (await objs(page)).filter(x => x.type === 'stroke').pop();
+      ok(sS && near(sS.pts[0], 20, 1e-9) && near(sS.pts[1], 10, 1e-9) && near(sS.pts[sS.pts.length - 2], 11, 1e-9), 'Parabel: Anfang am Scheitel rastet auf S, Ende auf ganze mm', sS && sS.pts.slice(0, 2));
+      await page.click('#btnUndo');
+      /* Punkt auf der Kurve: Punktwerkzeug rastet auf ganze mm in x */
+      await page.click('[data-tool="point"]');
+      const pp = await page.evaluate(() => { const g = window.__zw.doc.inst.parab; return locToWorld(g, 10.3, -0.1 * 10.3 * 10.3 + 1); });
+      await stroke(page, 'pen', [[pp.x, pp.y]]);
+      o = await objs(page);
+      const pq = o.filter(x => x.type === 'point').pop();
+      ok(pq && pq.label !== 'S' && near(pq.x, 30, 1e-9) && near(pq.y, 0, 1e-9), 'Parabel: Punkt rastet bei x = 1 cm auf der Kurve, also (3|0) im Blatt', pq);
+      /* Drehgriff: um 180° → Parabel öffnet nach unten */
+      await page.click('[data-tool="hand"]');
+      const hw = await page.evaluate(() => locToWorld(window.__zw.doc.inst.parab, 0, -PARAB.handle));
+      const rp = []; for (let i = 0; i <= 36; i++) { const a = -Math.PI / 2 + Math.PI * i / 36; rp.push([20 + 62 * Math.cos(a), 10 + 62 * Math.sin(a)]); }
+      ok(near(hw.x, 20) && near(hw.y, 10 - 62), 'Parabel: Drehgriff innen auf der Achse', hw);
+      await stroke(page, 'touch', rp, 82);
+      P = (await inst(page)).parab;
+      ok(near(Math.abs(P.rot), Math.PI, 1e-9) && near(P.x, 20) && near(P.y, 10), 'Parabel: Drehgriff dreht um den Scheitel auf 180°', P);
+      await page.click('[data-tool="pencil"]');
+      const dn = await page.evaluate(() => { const g = window.__zw.doc.inst.parab; return [-10, 0, 10].map(u => { const w = locToWorld(g, u, -0.1 * u * u + 1); return [w.x, w.y]; }); });
+      await stroke(page, 'pen', dn);
+      const s2 = (await objs(page)).filter(x => x.type === 'stroke').pop();
+      ok(s2 && s2.pts.every((v, i) => i % 2 || near(s2.pts[i + 1], 10 + (v - 20) * (v - 20) / 10, 1e-9)) && near(Math.min(...s2.pts.filter((_, i) => i % 2 === 0)), 10, 1e-9), 'Parabel nach unten geöffnet: y = −(x − 2)² − 1', s2 && s2.pts.slice(0, 4));
+      /* Mitten auf der Schablone (nicht an der Kurve) zeichnet der Stift nicht, sondern verschiebt nichts */
+      const before = (await objs(page)).length;
+      const mid = await page.evaluate(() => locToWorld(window.__zw.doc.inst.parab, 0, -50));
+      await stroke(page, 'pen', line([mid.x, mid.y], [mid.x + 4, mid.y + 4], 4));
+      P = (await inst(page)).parab;
+      ok(near(P.x, 25) && near(P.y, 15), 'Parabel: Stift innen verschiebt die Schablone, Scheitel rastet auf die Kästchenecke', P);
+      ok((await objs(page)).length === before, 'Parabel: dabei entsteht kein Strich');
+      /* Speichern und neu laden: Lage bleibt */
+      await page.evaluate(() => saveNow());
+      await page.reload(); await page.waitForFunction(() => window.__zw && window.__zw.ready);
+      await installHelpers(page);
+      P = (await inst(page)).parab;
+      ok(P.on && near(P.x, 25) && near(P.y, 15) && near(Math.abs(P.rot), Math.PI, 1e-9) && await page.evaluate(() => document.querySelector('[data-inst="parab"]').classList.contains('on')), 'Parabel: bleibt nach dem Neuladen, wo sie war', P);
+      /* Hilfe nennt die Schablone */
+      ok(await page.evaluate(() => /y = x²/.test(document.querySelector('[data-i18n="helpParab"]').textContent)), 'Parabel: Hilfe erklärt die Schablone');
+      await page.click('[data-inst="parab"]');
+      ok(!(await inst(page)).parab.on, 'Parabel: ausblenden');
+    }
+    /* ---------- 1.0.3: Übungen im Labor ---------- */
+    {
+      await page.evaluate(() => openLab());
+      await page.click('#labMode_ex');
+      ok(await page.isVisible('#labEx') && !(await page.isVisible('#labTri')) && /Millimeterskala/.test(await page.textContent('#labExGuide')) && (await page.locator('#labExKinds .btn').count()) === 4, 'Übungen: Reiter mit Anleitung und vier Geodreieck-Übungen');
+      ok(!(await page.evaluate(() => document.getElementById('labMode_tri').classList.contains('locked'))), 'Übungen: mit Vollversion keine Schlösser');
+      await page.click('#labExG_compass');
+      ok(/Spitze/.test(await page.textContent('#labExGuide')) && (await page.textContent('#labExKinds')).includes('Sechseck'), 'Übungen: Zirkel-Gruppe mit eigener Anleitung');
+      await page.evaluate(() => { labState.exGiven.xcirc = { mx: 0, my: 0, r: 25 }; labSelectEx('xcirc'); });
+      ok((await page.textContent('#labExTask')) === 'Zeichne mit dem Zirkel um M einen Kreis mit dem Radius r = 2,5 cm.', 'Übungen: Aufgabentext mit Wert', await page.textContent('#labExTask'));
+      await page.evaluate(() => { if (window.__zw.doc.inst.compass.on) toggleInstrument('compass'); });
+      await page.click('#btnLabSelf');
+      await page.waitForFunction(() => window.__zw.doc.task && window.__zw.doc.task.kind === 'xcirc', null, { timeout: 4000 });
+      ok(await page.evaluate(() => window.__zw.doc.inst.compass.on) && /Gerät liegt bereit/.test(await page.textContent('#toast')) && (await page.evaluate(() => window.__zw.doc.name)) === 'Übung: Kreis', 'Übungen: Selbst konstruieren – Blatt, Zirkel liegt bereit');
+      /* Erste Hilfestufe */
+      await page.evaluate(() => { taskHint(); });
+      await page.waitForSelector('#dialog:not([hidden])');
+      ok(/Stich den Zirkel in M ein/.test(await page.textContent('#dialogMessage')), 'Übungen: Hilfe Stufe 1');
+      await page.evaluate(() => finishDialog(null));
+      /* Durchmesser statt Radius → gezielte Rückmeldung */
+      await page.evaluate(() => addObjects([{ type: 'arc', cx: 0, cy: 0, r: 50, a0: 0, sweep: 2 * Math.PI, c: '#1f5fbf', w: 0.5, al: 1 }]));
+      await page.evaluate(() => { checkCurrentTask(); });
+      await page.waitForSelector('#dialog:not([hidden])');
+      let m = await page.textContent('#dialogMessage');
+      ok(/Radius 5 cm, gefragt sind 2,5 cm/.test(m) && /Durchmesser/.test(m), 'Übungen: Prüfen erkennt Durchmesser statt Radius', m);
+      await page.evaluate(() => finishDialog(null));
+      await page.click('#btnUndo');
+      await page.evaluate(() => addObjects([{ type: 'arc', cx: 0, cy: 0, r: 25.3, a0: 0, sweep: 2 * Math.PI, c: '#1f5fbf', w: 0.5, al: 1 }]));
+      await page.evaluate(() => { checkCurrentTask(); });
+      await page.waitForSelector('#dialog:not([hidden])');
+      ok((await page.textContent('#dialogTitle')).includes('Richtig'), 'Übungen: richtiger Kreis wird erkannt');
+      await page.evaluate(() => finishDialog(null));
+      /* QR-Link der Übung (v=3) öffnet ein neues Übungsblatt */
+      const xl = await page.evaluate(() => linkForTask({ kind: 'xshift', given: { ox: 0, oy: 50, d: 2, e: 1 } }));
+      ok(xl === 'zirkelwerk://a?v=3&k=xshift&ox=0&oy=50&d=2&e=1', 'Übungen: Link mit v=3', xl);
+      await page.evaluate(l => window.handleOpenURL(l), xl);
+      await page.waitForFunction(() => window.__zw.doc.task && window.__zw.doc.task.kind === 'xshift', null, { timeout: 5000 });
+      ok((await page.textContent('#taskText')) === 'Zeichne mit der Parabelschablone die Parabel y = (x − 2)² + 1.', 'Übungen: gescannte Parabel-Übung', await page.textContent('#taskText'));
+      /* Hilfe Stufe 3: nächster Schritt gestrichelt – auch die Parabel */
+      await page.evaluate(() => { hintState.doc = null; window.__zw.doc.help = 0; });
+      await page.evaluate(() => { taskHint(); });
+      for (let i = 0; i < 2; i++) { await page.waitForSelector('#dialog:not([hidden])'); await page.evaluate(() => finishDialog('more')); await page.waitForTimeout(150); }
+      await page.waitForTimeout(200);
+      const gh = await page.evaluate(() => hintGhost && hintGhost.objs.map(o => o.type).join());
+      ok(gh === 'point' || gh === 'stroke', 'Übungen: Hilfe zeigt den nächsten Schritt gestrichelt', gh);
+      await page.evaluate(() => { hintGhost = { doc: window.__zw.doc.id, objs: [{ type: 'stroke', pts: [0, 0, 10, 10, 20, 5] }] }; requestRender(false); });
+      await page.waitForTimeout(100);
+      await page.evaluate(() => { hintGhost = null; requestRender(false); });
+      /* Schablone: Scheitel rastet auf Karo-Kreuzungen; dann zeichnen und prüfen */
+      await page.evaluate(() => { const d = window.__zw.doc; if (!d.inst.parab.on) toggleInstrument('parab'); });
+      const P0 = (await inst(page)).parab;
+      const grabX = await page.evaluate(() => locToWorld(window.__zw.doc.inst.parab, 0, -40));
+      await page.click('[data-tool="hand"]');
+      await stroke(page, 'touch', line([grabX.x, grabX.y], [grabX.x + (21.2 - P0.x), grabX.y + (39.1 - P0.y)], 12), 83);
+      let PP = (await inst(page)).parab;
+      ok(near(PP.x, 20) && near(PP.y, 40), 'Übungen: Scheitel rastet auf die Kästchenecke (2 | 1)', PP);
+      await page.click('[data-tool="pencil"]');
+      const curve = await page.evaluate(() => { const g = window.__zw.doc.inst.parab, o = []; for (let i = 0; i <= 30; i++) { const u = -26 + 52 * i / 30, w = locToWorld(g, u, -0.1 * u * u + 1); o.push([w.x, w.y]); } return o; });
+      await stroke(page, 'pen', curve);
+      await page.evaluate(() => { checkCurrentTask(); });
+      await page.waitForSelector('#dialog:not([hidden])');
+      ok((await page.textContent('#dialogTitle')).includes('Richtig'), 'Übungen: Parabel mit der Schablone gezeichnet und geprüft', await page.textContent('#dialogMessage'));
+      await page.evaluate(() => finishDialog(null));
+      /* Vorführen: Lösung mit Schablone in der Wiedergabe */
+      await page.evaluate(() => { openLab(); labSetMode('ex'); labState.exGiven.xdown = { ox: 0, oy: 50, e: 3 }; labSelectEx('xdown'); });
+      await page.click('#btnLabDemo');
+      await page.waitForFunction(() => window.__zw.PB.on && window.__zw.PB.inst.parab, null, { timeout: 8000 });
+      const pi = await page.evaluate(() => window.__zw.PB.inst.parab);
+      ok(pi && Math.abs(Math.abs(pi.rot) - Math.PI) < 0.2, 'Übungen: Vorführung legt die Schablone (nach unten) an', pi);
+      await page.evaluate(() => pbExit());
+      if (await page.isVisible('#protoPanel')) await page.evaluate(() => closeProto());
+      await page.evaluate(() => { const d = window.__zw.doc; for (const k of ['parab', 'compass']) if (d.inst[k].on) toggleInstrument(k); });
     }
     /* ---------- Wiedergabe als Video ---------- */
     {
@@ -1437,10 +1615,15 @@ async function main() {
       const dlg = async () => ({ title: await fp.textContent('#dialogTitle'), msg: await fp.textContent('#dialogMessage') });
       const later = () => fp.click('#dialogButtons .btn >> text=Später');
       /* Gesperrte Bereiche zeigen den Hinweis auf die Vollversion */
+      /* Seit 1.0.3: Das Labor öffnet bei den freien Übungen; die übrigen Bereiche zeigen den Hinweis */
       await fp.click('#btnLab');
       let d = await dlg();
-      ok(await fp.isVisible('#dialog') && d.title === 'Vollversion' && /Labor/.test(d.msg) && !(await fp.isVisible('#labPanel')), 'Kostenlos: Labor zeigt den Hinweis auf die Vollversion', d);
+      ok(!(await fp.isVisible('#dialog')) && await fp.isVisible('#labPanel') && await fp.isVisible('#labEx'), 'Kostenlos: Labor öffnet bei den Übungen');
+      await fp.click('#labMode_tri');
+      d = await dlg();
+      ok(await fp.isVisible('#dialog') && d.title === 'Vollversion' && /Labor/.test(d.msg), 'Kostenlos: Kongruenzsätze zeigen den Hinweis auf die Vollversion', d);
       await later();
+      await fp.click('#labPanel header .tb');
       await fp.click('#btnShare'); await fp.click('#dialogButtons .btn >> text=Als PDF');
       d = await dlg();
       ok(d.title === 'Vollversion' && /PDF/.test(d.msg), 'Kostenlos: PDF-Export gesperrt', d);
@@ -1452,8 +1635,40 @@ async function main() {
         ok(d.title === 'Vollversion' && re.test(d.msg), 'Kostenlos: ' + name + ' gesperrt', d);
         await later();
       }
-      /* Drei Blätter frei, das vierte nicht */
+      await fp.click('[data-inst="parab"]');
+      ok(await fp.evaluate(() => window.__zw.doc.inst.parab.on) && !(await fp.isVisible('#dialog')), 'Kostenlos: Parabelschablone frei (wie alle Werkzeuge)');
+      await fp.click('[data-inst="parab"]');
       const count = () => fp.evaluate(() => new Promise(r => { const q = indexedDB.open('zirkelwerk'); q.onsuccess = () => { const c = q.result.transaction('docs').objectStore('docs').count(); c.onsuccess = () => r(c.result); }; }));
+      /* Übungen: frei, Labor öffnet dort; andere Bereiche gesperrt; Übungsblätter zählen nicht */
+      await fp.evaluate(() => openLab());
+      ok(await fp.isVisible('#labPanel') && await fp.isVisible('#labEx') && await fp.evaluate(() => document.getElementById('labMode_tri').classList.contains('locked')), 'Kostenlos: Labor öffnet bei den Übungen, Rest mit Schloss');
+      await fp.click('#labMode_geo');
+      d = await dlg();
+      ok(d.title === 'Vollversion' && /Labor/.test(d.msg) && await fp.isVisible('#labEx'), 'Kostenlos: Grundkonstruktionen verweisen auf die Vollversion', d);
+      await later();
+      await fp.click('#btnLabQr');
+      d = await dlg();
+      ok(d.title === 'Vollversion' && /QR/.test(d.msg), 'Kostenlos: QR-Code einer Übung erstellen gesperrt', d);
+      await later();
+      for (const k of ['xlen', 'xwin', 'xhex']) {
+        await fp.evaluate(k => { openLab(); labSetMode('ex'); labSelectEx(k); }, k);
+        await fp.click('#btnLabSelf');
+        await fp.waitForFunction(k => window.__zw.doc.task && window.__zw.doc.task.kind === k, k, { timeout: 4000 });
+      }
+      ok(!(await fp.isVisible('#dialog')) && await count() === 4, 'Kostenlos: drei Übungsblätter ohne Hinweis', await count());
+      await fp.evaluate(k => { openLab(); labSetMode('ex'); labSelectEx('xnorm'); labDemo(); });
+      await fp.waitForFunction(() => window.__zw.PB.on, null, { timeout: 5000 });
+      ok(!(await fp.isVisible('#dialog')), 'Kostenlos: Übung vorführen geht');
+      await fp.evaluate(() => { pbExit(); closeProto(); openLab(); labSetMode('ex'); labSelectEx('xcirc'); labDemo(); });
+      await fp.waitForFunction(() => window.__zw.PB.on && window.__zw.doc.name.includes('Kreis'), null, { timeout: 5000 });
+      ok(await fp.evaluate(async () => (await dbAll()).filter(d => d.exDemo).length) === 1 && await fp.evaluate(() => countSheets()) === 1, 'Kostenlos: nur eine Vorführung bleibt, zählt nicht zur Grenze');
+      await fp.evaluate(() => { pbExit(); closeProto(); });
+      /* Für die folgenden Prüfungen der Blattgrenze: Übungsblätter wieder löschen */
+      await fp.evaluate(async () => { S.lastDoc = null; saveSettings(); for (const d of await dbAll()) if (d.exDemo || (d.task && isExKind(d.task.kind))) await dbDel(d.id); });
+      await fp.reload(); await fp.waitForFunction(() => window.__zw && window.__zw.ready);
+      if (await fp.isVisible('#helpPanel')) await fp.click('#helpPanel header .tb');
+      ok(await count() === 1, 'Kostenlos: Übungsblätter gelöscht (Vorbereitung)', await count());
+      /* Drei Blätter frei, das vierte nicht */
       await fp.evaluate(() => newSheet()); await fp.evaluate(() => newSheet());
       ok(await count() === 3 && !(await fp.isVisible('#dialog')), 'Kostenlos: drei Blätter ohne Hinweis');
       await fp.evaluate(() => { newSheet(); });

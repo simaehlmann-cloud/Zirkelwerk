@@ -27,6 +27,7 @@ this.K = { TAU, DEG, normAng, angDiff, onArc, segSeg, lineCircleT, segArc, circl
   IMG, b64Bytes, jpegInfo, jpegFromDataUrl, imgRect, sanitizeObject, encodeObjs,
   hexominos, cubeNets, cubeNonNets, cubeFoldCheck, gridNet, unfoldFaces, bodySolid, BODY_INT,
   cleanFolder, folderList, sameFolder, makeBackup, isBackup, readBackup, planRestore, cleanResults, mergeResults,
+  LINK_V_TASK, EX_KINDS, EX_GROUPS, EX_TASKS, FIX_KINDS, exFn, exAxes, exGroupOf, checkGeoTask, geoSolutionSteps, PARAB, parabMeta, parabMetaOk, parabInstOf, parabLocal, parabPoint, parabNearestU, parabHit, parabContains, parabStrokePts, INST_ORDER, distToSeg,
   PdfCanvas, pdfRuns, pdfTextWidth, pdfWrap, pdfLayout, pdfCompose, pdfColor, pdfEsc, pdfBytes, PDF_PT, PDF_M, PDF_PAD };`, ctx);
 const K = ctx.K;
 /* Sprachpakete für die Beschreibung */
@@ -247,7 +248,7 @@ ok(pt.label.length === 12 && pt.c === '#3b3f45' && pt.ld === 7, 'Punkt: Name gek
 ok(dirty.objects.find(o => o.type === 'stroke').w === 20, 'Strichstärke begrenzt');
 ok(dirty.name.length <= 80 && !dirty.name.includes('\u0000'), 'Name ohne Steuerzeichen und gekürzt');
 ok(dirty.inst.compass.r === 200 && dirty.inst.compass.nx === -20, 'Zirkelwerte begrenzt bzw. ersetzt');
-ok(dirty.inst.order.join() === 'ruler,geo,compass', 'Ungültige Reihenfolge ersetzt');
+ok(dirty.inst.order.join() === 'ruler,geo,parab,compass', 'Ungültige Reihenfolge ersetzt');
 ok(new Set(dirty.objects.map(o => o.id)).size === dirty.objects.length && dirty.seq === 4, 'Neue, eindeutige IDs');
 
 
@@ -651,7 +652,7 @@ ok(near(bb2.y0, -10) && bb2.x0 > -7.2 && bb2.x1 < 7.2, 'Bogen über die Spitze: 
   const pt = K.parseLink(lt);
   ok(pt.ok && pt.kind === 'task' && JSON.stringify(pt.task) === JSON.stringify(task), 'Link: Aufgabe hin und zurück', pt);
   ok(K.parseLink(encodeURIComponent(lt)).ok, 'Link: prozentkodiert (Android-Plugin) wird verstanden');
-  ok(K.parseLink(lt.replace('v=1', 'v=' + (K.LINK_V + 1))).err === 'newer', 'Link: neuere Version erkannt');
+  ok(K.parseLink(lt.replace('v=1', 'v=' + (K.LINK_V_TASK + 1))).err === 'newer', 'Link: neuere Version erkannt');
   ok(K.parseLink(lt.replace('v=1', 'v=2')).ok, 'Link: Aufgabe mit v=2 wird gelesen');
   for (const bad of ['https://evil.example/a?v=1&k=sws', 'zirkelwerk://a?v=1&k=evil&c=1', 'zirkelwerk://a?v=1&k=sws&c=60&b=45&alpha=500',
     'zirkelwerk://a?v=1&k=sws&c=60&b=45&alpha=1e3', 'zirkelwerk://a?k=sws&c=60&b=45&alpha=50', 'zirkelwerk://s?v=1&d=%%%', 'zirkelwerk://s?v=1&d=e30',
@@ -1320,6 +1321,238 @@ ok(near(bb2.y0, -10) && bb2.x0 > -7.2 && bb2.x1 < 7.2, 'Bogen über die Spitze: 
     ok(/\b12\s+8\s+rgb\s+3\s+8\s+jpeg\b/.test(li), 'PDF mit Bild: pdfimages liest 12 × 8 JPEG', li);
     fs.rmSync(dir, { recursive: true, force: true });
   } else console.log('  (qpdf/pdfimages nicht installiert – Bild-PDF-Gegenprobe übersprungen)');
+}
+
+/* ---------- Parabelschablone (1.0.3) ---------- */
+{
+  const P = K.PARAB;
+  ok(P.half === 30 && near(P.a, 0.1) && P.depth === 90, 'Parabel: Normalparabel, 1 cm Einheit, bis x = ±3 cm');
+  const I0 = { x: 0, y: 0, rot: 0 };
+  /* (2 | 4) cm: lokal 20 mm rechts, 40 mm nach oben */
+  const p2 = K.parabPoint(I0, 20);
+  ok(near(p2.x, 20, 1e-12) && near(p2.y, -40, 1e-12), 'Parabel: Punkt (2|4) liegt bei 20 mm / 40 mm', p2);
+  /* Nächster Kurvenpunkt gegen Brute Force, auch tief im Inneren (drei Lösungen) */
+  let worst = 0, seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 400; i++) {
+    const px = (rnd() - 0.5) * 90, py = -100 + rnd() * 130;
+    const u = K.parabNearestU(px, py);
+    const d = Math.hypot(u - px, P.a * u * u + py);
+    let bd = Infinity;
+    for (let v = -60; v <= 60; v += 0.001) bd = Math.min(bd, Math.hypot(v - px, P.a * v * v + py));
+    worst = Math.max(worst, d - bd);
+  }
+  ok(worst < 1e-6, 'Parabel: nächster Kurvenpunkt stimmt (400 Zufallspunkte, auch innen mit drei Kandidaten)', worst);
+  /* Gedrehte Schablone: Abstand mit Vorzeichen, außen positiv */
+  const Ir = { x: 40, y: -12, rot: 0.7 };
+  const on = K.parabPoint(Ir, -14);
+  const hOn = K.parabHit(Ir, on.x, on.y);
+  ok(near(hOn.u, -14, 1e-9) && near(hOn.s, 0, 1e-9) && hOn.over === 0, 'Parabel: Punkt auf der Kurve (gedreht) – u stimmt, Abstand 0', hOn);
+  const out = K.locToWorld(Ir, 0, 3), inn = K.locToWorld(Ir, 0, -3);
+  const hOut = K.parabHit(Ir, out.x, out.y), hIn = K.parabHit(Ir, inn.x, inn.y);
+  ok(near(hOut.s, 3, 1e-9) && near(hIn.s, -3, 1e-9) && near(hOut.u, 0, 1e-9), 'Parabel: 3 mm unter dem Scheitel s = +3, darüber s = −3', [hOut.s, hIn.s]);
+  const beyond = K.locToWorld(Ir, 45, -95);
+  const hB = K.parabHit(Ir, beyond.x, beyond.y);
+  ok(hB.u === P.half && hB.over > 0.5, 'Parabel: hinter dem Ende der Schablone begrenzt, mit Überstand', hB);
+  ok(K.parabContains(Ir, inn.x, inn.y) && !K.parabContains(Ir, out.x, out.y) && !K.parabContains(Ir, beyond.x, beyond.y), 'Parabel: Inneres gehört zur Schablone, außen nicht');
+  const top = K.locToWorld(Ir, 0, -89), above = K.locToWorld(Ir, 0, -91);
+  ok(K.parabContains(Ir, top.x, top.y) && !K.parabContains(Ir, above.x, above.y), 'Parabel: Oberkante bei 9 cm');
+  /* Strich: Enden genau, alle Punkte auf der Kurve, Sehnen höchstens 0,02 mm daneben */
+  const pts = K.parabStrokePts(Ir, -25, 17);
+  const a = K.parabPoint(Ir, -25), b = K.parabPoint(Ir, 17);
+  ok(near(pts[0], a.x, 1e-9) && near(pts[1], a.y, 1e-9) && near(pts[pts.length - 2], b.x, 1e-9) && near(pts[pts.length - 1], b.y, 1e-9), 'Parabel-Strich: Anfang und Ende genau');
+  let offCurve = 0, chord = 0;
+  for (let i = 0; i < pts.length; i += 2) offCurve = Math.max(offCurve, Math.abs(K.parabHit(Ir, pts[i], pts[i + 1]).s));
+  for (let v = -25; v <= 17; v += 0.01) {
+    const q = K.parabPoint(Ir, v);
+    let m = Infinity;
+    for (let i = 0; i + 3 < pts.length; i += 2) m = Math.min(m, K.distToSeg(q.x, q.y, pts[i], pts[i + 1], pts[i + 2], pts[i + 3]));
+    chord = Math.max(chord, m);
+  }
+  ok(offCurve < 1e-9 && chord <= 0.021, 'Parabel-Strich: Punkte auf der Kurve, Abweichung ≤ 0,02 mm', [offCurve, chord, pts.length / 2]);
+  ok(pts.length / 2 < 200, 'Parabel-Strich bleibt schlank (für QR-Code und Speicher)', pts.length / 2);
+  const back = K.parabStrokePts(Ir, 17, -25);
+  ok(near(back[0], b.x, 1e-9) && near(back[back.length - 1], a.y, 1e-9), 'Parabel-Strich: auch rückwärts gezogen');
+  /* Gerätezustand: alte Blätter (drei Geräte) und neue */
+  const old = K.sanitizeInst({ ruler: { on: true }, geo: {}, compass: {}, order: ['geo', 'compass', 'ruler'] });
+  ok(old.order.join() === 'parab,geo,compass,ruler' && old.parab.on === false, 'Altes Blatt: Reihenfolge bleibt, Parabel unten und aus', old.order);
+  const nw = K.sanitizeInst({ parab: { on: true, x: 12, y: 'q', rot: 7 }, order: ['compass', 'parab', 'ruler', 'geo'] });
+  ok(nw.parab.on && nw.parab.x === 12 && nw.parab.y === 50 && near(nw.parab.rot, 7 - 2 * Math.PI, 1e-12) && nw.order.join() === 'compass,parab,ruler,geo', 'Parabel: Lage bereinigt, Reihenfolge mit vier Geräten bleibt', nw);
+  const bad = K.sanitizeInst({ order: ['parab', 'parab', 'geo', 'compass'] });
+  ok(bad.order.join() === K.INST_ORDER.join(), 'Parabel: doppelte Einträge → Standardreihenfolge');
+  const nd = K.newDoc('x', 'n', 1);
+  ok(nd.inst.parab && nd.inst.order.length === 4 && nd.inst.order !== K.INST_ORDER, 'Neues Blatt: Parabel dabei, eigene Reihenfolge (keine geteilte Liste)');
+}
+
+/* ---------- Parabel: Markierung, Beschreibung, QR-Code (1.0.3) ---------- */
+{
+  const S0 = { x: 20.00000001, y: 10, rot: 2 * Math.PI + 1e-9 };
+  const m = K.parabMeta(S0);
+  ok(m.via === 'parab' && m.p[0] === 20 && m.p[1] === 10 && m.p[2] === 0, 'Parabel-Markierung: Scheitel und Drehung gerundet und normalisiert', m);
+  const pts = K.parabStrokePts(S0, -15, 25);
+  ok(K.parabMetaOk(m, pts), 'Parabel-Markierung passt zum Strich');
+  ok(!K.parabMetaOk({ via: 'parab', p: [20, 11, 0] }, pts), 'Parabel-Markierung: falscher Scheitel → abgelehnt');
+  ok(!K.parabMetaOk({ via: 'parab', p: [20, 10, 0.2] }, pts), 'Parabel-Markierung: falsche Drehung → abgelehnt');
+  ok(!K.parabMetaOk({ via: 'parab', p: [20, 10, 99] }, pts) && !K.parabMetaOk({ via: 'parab', p: [20, 10] }, pts) && !K.parabMetaOk({ via: 'parab', p: [20, 'x', 0] }, pts) && !K.parabMetaOk({ via: 'parab', p: [20, 10, 0] }, [1, 2]), 'Parabel-Markierung: kaputte Angaben → abgelehnt');
+  const far = K.parabStrokePts({ x: 20, y: 10, rot: 0 }, 20, 30).slice();
+  const ext = far.concat([far[far.length - 2] + 3, far[far.length - 1] - 40]);
+  ok(!K.parabMetaOk(m, ext), 'Parabel-Markierung: Strich über die Schablone hinaus → abgelehnt');
+  const so = K.sanitizeObject({ type: 'stroke', pts, w: 0.5, c: '#3b3f45', al: 1, m }, 'q');
+  const sb = K.sanitizeObject({ type: 'stroke', pts, w: 0.5, c: '#3b3f45', al: 1, m: { via: 'parab', p: [0, 0, 0] } }, 'q');
+  ok(so.m && so.m.via === 'parab' && so.m.p.join() === '20,10,0' && so.m.p !== m.p && !sb.m, 'Bereinigen: gültige Markierung bleibt (Kopie), ungültige fällt weg');
+  const sp = K.sanitizeObject({ type: 'stroke', pts, m: { plan: true, via: 'parab', p: m.p } }, 'q');
+  ok(sp.m && sp.m.plan === true && !sp.m.via, 'Bereinigen: Planfigur-Strich bleibt Planfigur');
+  /* Beschreibung */
+  const S = { id: 's', type: 'point', x: 20, y: 10, label: 'S', ld: 7 };
+  const st = (o, l) => K.describe(o, l || 'de', I18N[l || 'de']);
+  const P = (rot, id, u0, u1) => ({ id, type: 'stroke', pts: K.parabStrokePts({ x: 20, y: 10, rot }, u0 == null ? -15 : u0, u1 == null ? 25 : u1), w: 0.5, al: 1, c: '#3b3f45', m: K.parabMeta({ x: 20, y: 10, rot }) });
+  let d = st([S, P(0, 'p')]);
+  ok(d.length === 2 && d[1].text === 'Lege den Scheitel der Parabelschablone auf S und zeichne die nach oben geöffnete Normalparabel.' && d[1].short === 'Parabel · Scheitel S' && d[1].ids.join() === 'p', 'Beschreibung: Parabel nach oben mit Scheitel S', d);
+  d = st([S, P(Math.PI, 'p')]);
+  ok(d[1].text.includes('nach unten geöffnete'), 'Beschreibung: um 180° gedreht → nach unten', d[1].text);
+  d = st([S, P(-Math.PI, 'p')]);
+  ok(d[1].text.includes('nach unten geöffnete'), 'Beschreibung: −180° ebenso nach unten', d[1].text);
+  d = st([S, P(0.5, 'p')]);
+  ok(d[1].text === 'Lege den Scheitel der Parabelschablone auf S und zeichne die Parabel.', 'Beschreibung: schräg → ohne Richtung', d[1].text);
+  d = st([P(0, 'p')]);
+  ok(d.length === 1 && d[0].text === 'Zeichne mit der Parabelschablone eine nach oben geöffnete Normalparabel.' && d[0].short === 'Parabel', 'Beschreibung: ohne Scheitelpunkt', d);
+  d = st([P(0, 'p'), Object.assign({}, S, { id: 's2' })]);
+  ok(d.length === 1 && d[0].ids.join() === 'p,s2' && /auf S /.test(d[0].text), 'Beschreibung: Scheitel erst danach benannt → gehört zum Parabel-Schritt', d);
+  d = st([S, P(0, 'p1', -15, 0), P(0, 'p2', 5, 25)]);
+  ok(d.length === 2 && d[1].ids.join() === 'p1,p2', 'Beschreibung: Teile derselben Parabel = ein Schritt', d);
+  d = st([S, P(0, 'p1'), { id: 't', type: 'point', x: 60, y: 10, label: 'T', ld: 7 }, Object.assign(P(0, 'p2'), { pts: K.parabStrokePts({ x: 60, y: 10, rot: 0 }, -10, 10), m: K.parabMeta({ x: 60, y: 10, rot: 0 }) })]);
+  ok(d.length === 4 && /auf T /.test(d[3].text), 'Beschreibung: zweite Parabel mit anderem Scheitel = eigener Schritt', d.map(x => x.text));
+  d = st([S, P(0, 'p')], 'en');
+  ok(d[1].text === 'Place the vertex of the parabola template on S and draw the upward-opening standard parabola.' && d[1].short === 'Parabola · vertex S', 'Beschreibung englisch', d[1]);
+  d = st([S, Object.assign(P(0, 'p'), { al: 0.35 })]);
+  ok(d.length === 1 && d[0].ids.join() === 's,p', 'Beschreibung: Marker an der Schablone ist kein eigener Schritt', d);
+  /* Gewöhnlicher Freihandstrich bleibt wie bisher Teil des vorigen Schritts */
+  d = st([S, { id: 'f', type: 'stroke', pts: [0, 0, 5, 5], w: 0.5, al: 1 }]);
+  ok(d.length === 1 && d[0].ids.join() === 's,f', 'Beschreibung: Freihand ohne Markierung unverändert');
+  /* Radierer: Teile behalten die Markierung und bleiben gültig */
+  const whole = P(0, 'p');
+  const c0 = K.parabPoint({ x: 20, y: 10, rot: 0 }, 5);
+  const parts = K.cutObject(whole, c0.x, c0.y, 1.5);
+  ok(parts && parts.length === 2 && parts.every(q => q.m && q.m.via === 'parab' && q.m !== whole.m && K.parabMetaOk(q.m, q.pts)), 'Radierer: beide Teile bleiben markierte Parabelstücke', parts && parts.length);
+  /* QR-Code v1 und v2: Markierung kommt an */
+  for (const compact of [false, true]) {
+    const sheet = { name: 'P', objects: [S, P(Math.PI, 'p')] };
+    const lk = K.linkForSheet(sheet, compact), pr = K.parseLink(lk);
+    const back = K.sanitizeDoc(pr.raw, 'n', 1);
+    const bs = back.objects.find(o => o.type === 'stroke');
+    ok(pr.ok && bs && bs.m && bs.m.via === 'parab' && K.describe(back.objects, 'de', I18N.de)[1].text.includes('nach unten'), 'QR-Code ' + (compact ? 'v2' : 'v1') + ': Parabel bleibt Parabel', bs && bs.m);
+  }
+}
+
+/* ---------- Übungen (1.0.3) ---------- */
+{
+  let seed = 3; const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const ids = (l, p) => l.map((o, i) => Object.assign({ id: p + i }, o));
+  ok(K.EX_KINDS.length === 11 && Object.keys(K.EX_GROUPS).join() === 'geo,compass,parab' && K.EX_KINDS.every(k => K.FIX_KINDS.includes(k) && K.exGroupOf(k)), 'Übungen: 11 Arten in drei Gruppen');
+  for (const kind of K.EX_KINDS) {
+    let allOk = true, valid = true, desc = true, links = true, empty = true, round = true;
+    for (let i = 0; i < 25; i++) {
+      const g = K.EX_TASKS[kind].random(rng), task = { kind, given: g };
+      if (!K.sanitizeTask(task)) { valid = false; continue; }
+      const start = ids(K.EX_TASKS[kind].start(g), 'g'), sol = ids(K.EX_TASKS[kind].solution(g), 's');
+      /* Musterlösung muss die eigene Prüfung bestehen – auch nach dem Speichern (sanitizeDoc) */
+      const r = K.checkTask(task, start.concat(sol));
+      if (!r.ok) { allOk = false; if (i === 0) console.log('  ', kind, JSON.stringify(r.issues)); }
+      const saved = K.sanitizeDoc({ format: 'zirkelwerk', v: 1, objects: start.concat(sol), task }, 'x', 1);
+      if (!K.checkTask(saved.task, saved.objects).ok) round = false;
+      if (K.checkTask(task, start).ok) empty = false;
+      const st = K.geoSolutionSteps(kind, g, 'de', I18N.de).steps;
+      if (!st.length || st.some(x => !x.text || /Skizze/.test(x.text) || /\{/.test(x.text))) { desc = false; if (i === 0) console.log('  ', kind, st.map(x => x.text)); }
+      const lk = K.linkForTask(task), back = K.parseLink(lk);
+      if (!back.ok || JSON.stringify(back.task) !== JSON.stringify(K.sanitizeTask(task)) || !lk.includes('v=3')) links = false;
+    }
+    ok(valid, 'Übung ' + kind + ': Zufallswerte gültig');
+    ok(allOk, 'Übung ' + kind + ': Musterlösung besteht die Prüfung');
+    ok(round, 'Übung ' + kind + ': auch nach Speichern und Laden');
+    ok(empty, 'Übung ' + kind + ': nur die Ausgangsfigur ist nicht richtig');
+    ok(desc, 'Übung ' + kind + ': Beschreibung der Lösung vollständig');
+    ok(links, 'Übung ' + kind + ': QR-Link v=3 hin und zurück');
+  }
+  /* Alte App: v=3 → „bitte aktualisieren“ (simuliert über LINK_V_TASK) */
+  ok(K.parseLink('zirkelwerk://a?v=4&k=xcirc&mx=0&my=0&r=25').err === 'newer' && K.parseLink('zirkelwerk://s?v=3&d=e30').err === 'newer', 'Links: Aufgaben bis v=3, Blätter weiter bis v=2');
+  const chk = (kind, g, mine) => K.checkTask({ kind, given: g }, ids(K.EX_TASKS[kind].start(g), 'g').concat(ids(mine, 'm')));
+  const P = (x, y, label) => ({ type: 'point', x, y, label: label || 'B', ld: 7 });
+  const S = (x1, y1, x2, y2, m) => ({ type: 'segment', x1, y1, x2, y2, w: 0.5, al: 1, m });
+  const C = (cx, cy, r, sweep) => ({ type: 'arc', cx, cy, r, a0: 0, sweep: sweep == null ? 2 * Math.PI : sweep, w: 0.5, al: 1 });
+  const k1 = r => r.issues.map(i => i.k + (i.why ? '/' + i.why : '')).join();
+  /* Strecke */
+  let g = { ax: -40, ay: 10, l: 64 };
+  ok(k1(chk('xlen', g, [S(-40, 10, 24, 10)])) === 'ex_lenNoB', 'Strecke: B fehlt');
+  ok(k1(chk('xlen', g, [S(-40, 10, 34, 10), P(34, 10)])) === 'side/cm', 'Strecke: 1 cm verzählt');
+  ok(k1(chk('xlen', g, [P(-40 + 64 * Math.cos(1), 10 + 64 * Math.sin(1))])) === 'sides', 'Strecke: B richtig, aber nicht verbunden');
+  ok(chk('xlen', g, [S(-40, 10, -40, 74), P(-40, 74)]).ok, 'Strecke: Richtung frei');
+  ok(chk('xlen', g, [S(-40, 10, 24, 10), P(24, 10, 'C')]).ok, 'Strecke: Endpunkt anders benannt, aber einziger Punkt');
+  /* Parallele (oberhalb = kleineres y) */
+  g = { g1x: -60, g1y: 25, g2x: 60, g2y: 25, d: 20 };
+  ok(chk('xpar', g, [S(-40, 5, 40, 5)]).ok, 'Parallele: richtig');
+  ok(k1(chk('xpar', g, [S(-40, 45, 40, 45)])) === 'ex_parSide', 'Parallele: falsche Seite');
+  ok(k1(chk('xpar', g, [S(-40, 10, 40, 10)])) === 'ex_parDist', 'Parallele: falscher Abstand');
+  ok(k1(chk('xpar', g, [S(-40, 0, 40, 10)])) === 'ex_parAngle', 'Parallele: nicht parallel');
+  ok(k1(chk('xpar', g, [])) === 'ex_parNoLine', 'Parallele: fehlt');
+  /* Winkel */
+  g = { ax: -30, ay: 25, bx: 50, by: 25, w: 65 };
+  const leg = w => S(-30, 25, -30 + 50 * Math.cos(-w * Math.PI / 180), 25 + 50 * Math.sin(-w * Math.PI / 180));
+  ok(chk('xwin', g, [leg(65)]).ok && chk('xwin', g, [leg(-65)]).ok, 'Winkel: richtig (auch nach unten angetragen)');
+  ok(k1(chk('xwin', g, [leg(115)])) === 'ex_winAngle/scale', 'Winkel: falsche Skala (180° − α)');
+  ok(k1(chk('xwin', g, [leg(70)])) === 'ex_winAngle', 'Winkel: falsch gemessen');
+  ok(k1(chk('xwin', g, [S(0, 0, 20, 0)])) === 'ex_winNone', 'Winkel: Schenkel fehlt');
+  /* Kreis */
+  g = { mx: 0, my: 0, r: 25 };
+  ok(chk('xcirc', g, [C(0, 0, 25.4)]).ok, 'Kreis: richtig');
+  ok(k1(chk('xcirc', g, [C(0, 0, 50)])) === 'ex_circRadius/ex_diam', 'Kreis: Durchmesser statt Radius');
+  ok(k1(chk('xcirc', g, [C(0, 0, 35)])) === 'ex_circRadius/cm', 'Kreis: 1 cm daneben');
+  ok(k1(chk('xcirc', g, [C(3, 0, 25)])) === 'ex_circCenter', 'Kreis: falscher Mittelpunkt');
+  ok(k1(chk('xcirc', g, [C(0, 0, 25, 3)])) === 'ex_circPartial', 'Kreis: nur ein Bogen');
+  /* Abtragen */
+  g = { ax: -50, ay: -10, bx: -20, by: -30, g1x: -60, g1y: 30, g2x: 70, g2y: 30, px: -45, py: 30 };
+  const L = Math.hypot(30, 20);
+  let r = chk('xcopy', g, [C(-45, 30, L, 1), P(-45 + L, 30, 'C')]);
+  ok(r.ok && !r.notes.length, 'Abtragen: richtig mit Zirkel');
+  r = chk('xcopy', g, [P(-45 + L, 30, 'C')]);
+  ok(r.ok && r.notes.join() === 'ex_noCompass', 'Abtragen: richtig, aber ohne Zirkel → Hinweis');
+  ok(k1(chk('xcopy', g, [P(-45 + L + 4, 30, 'C')])) === 'ex_copyLen', 'Abtragen: Länge falsch');
+  ok(k1(chk('xcopy', g, [P(-20, 10, 'C')])) === 'ex_copyNone', 'Abtragen: Punkt nicht auf g');
+  /* Sechseck */
+  g = { mx: 0, my: 0, r: 30 };
+  const V = [0, 1, 2, 3, 4, 5].map(i => ({ x: 30 * Math.cos(i * Math.PI / 3), y: 30 * Math.sin(i * Math.PI / 3) }));
+  const sides = n => V.slice(0, n).map((p, i) => S(p.x, p.y, V[(i + 1) % 6].x, V[(i + 1) % 6].y));
+  ok(chk('xhex', g, [C(0, 0, 30)].concat(sides(6))).ok, 'Sechseck: richtig');
+  ok(k1(chk('xhex', g, [C(0, 0, 30)].concat(sides(4)))) === 'ex_hexSides' && chk('xhex', g, [C(0, 0, 30)].concat(sides(4))).issues[0].n === 4, 'Sechseck: erst 4 Seiten');
+  ok(k1(chk('xhex', g, sides(6))) === 'ex_hexCircle', 'Sechseck: Kreis fehlt');
+  ok(k1(chk('xhex', g, [C(0, 0, 30), S(V[0].x, V[0].y, V[2].x, V[2].y)])) === 'ex_hexLen', 'Sechseck: Seite länger als der Radius');
+  /* Parabeln */
+  const PB = (vx, vy, rot, u0, u1) => ({ type: 'stroke', pts: K.parabStrokePts({ x: vx, y: vy, rot }, u0 == null ? -30 : u0, u1 == null ? 30 : u1), w: 0.5, al: 1, m: K.parabMeta({ x: vx, y: vy, rot }) });
+  g = { ox: 0, oy: 50, d: 2, e: 1 };
+  ok(chk('xshift', g, [PB(20, 40, 0)]).ok, 'Parabel verschoben: richtig');
+  ok(k1(chk('xshift', g, [PB(-20, 40, 0)])) === 'ex_pbVertex/ex_sign', 'Parabel: Vorzeichen bei d verwechselt');
+  ok(k1(chk('xshift', g, [PB(20, 60, 0)])) === 'ex_pbVertex/ex_sign', 'Parabel: Vorzeichen bei e verwechselt');
+  ok(k1(chk('xshift', g, [PB(20, 40, Math.PI)])) === 'ex_pbOpen', 'Parabel: falsch herum');
+  ok(k1(chk('xshift', g, [PB(20, 40, 0, -10, 10)])) === 'ex_pbShort', 'Parabel: zu kurz gezeichnet');
+  ok(chk('xshift', g, [PB(20, 40, 0, -25, 0), PB(20, 40, 0, 0, 25)]).ok, 'Parabel: in zwei Stücken gezeichnet');
+  ok(k1(chk('xshift', g, [{ type: 'stroke', pts: [0, 0, 10, 10], w: 0.5, al: 1 }])) === 'ex_pbNone', 'Parabel: Freihand zählt nicht');
+  ok(k1(chk('xshift', g, [Object.assign(PB(20, 40, 0), { al: 0.35 })])) === 'ex_pbNone', 'Parabel: Marker zählt nicht');
+  g = { ox: 0, oy: 50, e: 3 };
+  ok(chk('xdown', g, [PB(0, 20, Math.PI)]).ok && chk('xdown', g, [PB(0, 20, -Math.PI)]).ok, 'Parabel nach unten: richtig');
+  ok(k1(chk('xdown', g, [PB(0, 20, 0)])) === 'ex_pbOpen', 'Parabel nach unten: nach oben gezeichnet');
+  ok(chk('xnorm', { ox: 0, oy: 50 }, [PB(0, 50, 0)]).ok, 'Normalparabel: richtig');
+  /* Punkt ablesen */
+  g = { ox: 0, oy: 50, x: 15 };
+  ok(chk('xpoint', g, [P(15, 50 - 22.5, 'P')]).ok, 'Punkt auf der Parabel: richtig');
+  r = chk('xpoint', g, [P(-15, 50 - 22.5, 'P')]);
+  ok(k1(r) === 'ex_ptX' && r.issues[0].got === -15, 'Punkt: falsches x (gespiegelt)');
+  ok(k1(chk('xpoint', g, [P(15, 50 - 15, 'P')])) === 'ex_ptOff', 'Punkt: x richtig, nicht auf der Parabel');
+  ok(K.EX_TASKS.xpoint.start(g).some(o => o.type === 'stroke' && o.m.giv && o.m.via === 'parab'), 'Punkt: gegebene Parabel gehört zur Ausgangsfigur');
+  const sv = K.sanitizeDoc({ format: 'zirkelwerk', v: 1, objects: ids(K.EX_TASKS.xpoint.start(g), 'g') }, 'x', 1);
+  ok(sv.objects.find(o => o.type === 'stroke').m.giv === true && sv.objects.filter(o => o.type === 'text').every(o => o.m && o.m.giv), 'Ausgangsfigur bleibt beim Speichern gegeben (Strich und Beschriftung)');
+  /* Gleichungen */
+  ok(K.exFn({ d: 2, e: 1 }, 'xshift') === 'y = (x \u2212 2)² + 1' && K.exFn({ d: -3, e: -2 }, 'xshift') === 'y = (x + 3)² \u2212 2' && K.exFn({ d: 0, e: 2 }, 'xshift') === 'y = x² + 2' && K.exFn({ e: 3 }, 'xdown') === 'y = \u2212x² + 3' && K.exFn({ e: 0 }, 'xdown') === 'y = \u2212x²', 'Gleichungen richtig geschrieben');
+  /* Senkrechte: wie die Grundkonstruktion */
+  g = K.EX_TASKS.xsenk.random(rng);
+  ok(JSON.stringify(K.checkTask({ kind: 'xsenk', given: g }, [])) === JSON.stringify(K.checkTask({ kind: 'senk', given: g }, [])), 'Senkrechte-Übung prüft wie die Grundkonstruktion');
 }
 
 /* ---------- Ausgabe ---------- */

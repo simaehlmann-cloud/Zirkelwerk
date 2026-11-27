@@ -84,6 +84,12 @@ if (packs) {
   /* Grundkonstruktionen, Farben, feste Sätze: Schlüssel aus Listen im Code */
   const listOf = name => { const m = js.match(new RegExp('const ' + name + ' = \\[([^\\]]*)\\]')); return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : []; };
   for (const k of listOf('GEO_KINDS')) for (const p of ['geo_', 'task_', 'hint_']) used.add(p + k);
+  /* Übungen (1.0.3): Titel, Aufgabe, Hilfe je Art, Anleitung je Gerät; Prüftexte chk_ex_… mit Kurzform res_ex_… */
+  { const m = js.match(/const EX_GROUPS = \{([^}]*)\}/);
+    if (m) { for (const g of m[1].matchAll(/(\w+): \[/g)) used.add('guide_' + g[1]); for (const x of m[1].matchAll(/'([^']+)'/g)) for (const p of ['ex_', 'task_', 'hint_']) used.add(p + x[1]); }
+    for (const x of js.matchAll(/\bk: 'ex_([A-Za-z]+)'/g)) { used.add('chk_ex_' + x[1]); used.add('res_ex_' + x[1]); }
+    for (const x of js.matchAll(/\.why = 'ex_([A-Za-z]+)'/g)) { used.add('why_ex_' + x[1]); used.add('res_ex_' + x[1]); }
+    for (const x of js.matchAll(/\['ex_([A-Za-z]+)'\]/g)) used.add('note_ex_' + x[1]); }
   for (const k of ['msk', 'wh', 'lot', 'senk', 'par']) used.add('chk_g_none_' + k);
   for (const m of js.matchAll(/\.why = '([A-Za-z]+)'/g)) used.add('why_' + m[1]);
   for (const k of listOf('SAY_KEYS')) { used.add('d_say_' + k); used.add('s_say_' + k); }

@@ -442,7 +442,12 @@ body.present #pbPillStatus { font-size: 18px; }
 .lab-mode { margin-bottom: 10px; }
 .lab-geo-kinds { flex-wrap: wrap; margin-top: 6px; }
 .lab-geo-task { margin: 14px 0 10px; font-weight: 600; line-height: 1.4; }
-#labPreview { display: block; width: 100%; max-width: 520px; aspect-ratio: 3 / 2; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+#labExGroups .btn { display: inline-flex; align-items: center; gap: 6px; }
+#labExGroups .btn svg { width: 22px; height: 22px; }
+.ex-guide { line-height: 1.45; margin: 12px 0 4px; }
+.lab-mode .btn.locked { opacity: .6; }
+.lab-mode .btn.locked::after { content: " 🔒"; font-size: 12px; }
+#labExPreview, #labPreview { display: block; width: 100%; max-width: 520px; aspect-ratio: 3 / 2; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
 .lab-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 36px; align-items: center; gap: 10px; }
 .lab-row input { min-width: 0; }
 .lab-name { font-size: 20px; font-weight: 700; text-align: center; font-style: italic; }
@@ -577,6 +582,7 @@ body.present #pbPillStatus { font-size: 18px; }
   <div class="sep"></div>
   <button class="tool" data-inst="ruler" onclick="toggleInstrument('ruler')" data-i18n-aria="instRuler"><span data-icon="ruler"></span><span class="lb" data-i18n="instRuler">Lineal</span></button>
   <button class="tool" data-inst="geo" onclick="toggleInstrument('geo')" data-i18n-aria="instGeo"><span data-icon="geo"></span><span class="lb" data-i18n="instGeo">Geodreieck</span></button>
+  <button class="tool" data-inst="parab" onclick="toggleInstrument('parab')" data-i18n-aria="ariaParab"><span data-icon="parab"></span><span class="lb" data-i18n="instParab">Parabel</span></button>
   <button class="tool" data-inst="compass" onclick="toggleInstrument('compass')" data-i18n-aria="instCompass"><span data-icon="compass"></span><span class="lb" data-i18n="instCompass">Zirkel</span></button>
   <div class="sep"></div>
   <button class="tool" id="btnStyle" onclick="toggleStylePop()" data-i18n-aria="toolStyle"><span class="swatch" id="styleSwatch"></span><span class="lb" data-i18n="toolStyle">Farbe</span></button>
@@ -777,6 +783,7 @@ body.present #pbPillStatus { font-size: 18px; }
     </header>
     <div class="body">
       <div class="seg lab-mode">
+        <button class="btn" id="labMode_ex" onclick="labSetMode('ex')" data-i18n="labMode_ex">Übungen</button>
         <button class="btn" id="labMode_tri" onclick="labSetMode('tri')" data-i18n="labMode_tri">Kongruenzsätze</button>
         <button class="btn" id="labMode_geo" onclick="labSetMode('geo')" data-i18n="labMode_geo">Grundkonstruktionen</button>
         <button class="btn" id="labMode_body" onclick="labSetMode('body')" data-i18n="labMode_body">Körper &amp; Netze</button>
@@ -793,6 +800,18 @@ body.present #pbPillStatus { font-size: 18px; }
       <div class="lab-grid" id="labInputs"></div>
       <div class="seg"><button class="btn" onclick="labRandomize()"><span data-icon="dice"></span><span data-i18n="btnRandom">Zufallswerte</span></button></div>
       <p id="labStatus" class="lab-status"></p>
+      </div>
+      <div id="labEx" hidden>
+        <div class="seg lab-kinds" id="labExGroups">
+          <button class="btn" id="labExG_geo" onclick="labSelectExGroup('geo')"><span data-icon="geo"></span><span data-i18n="instGeo">Geodreieck</span></button>
+          <button class="btn" id="labExG_compass" onclick="labSelectExGroup('compass')"><span data-icon="compass"></span><span data-i18n="instCompass">Zirkel</span></button>
+          <button class="btn" id="labExG_parab" onclick="labSelectExGroup('parab')"><span data-icon="parab"></span><span data-i18n="ariaParab">Parabelschablone</span></button>
+        </div>
+        <p class="hint ex-guide" id="labExGuide"></p>
+        <div class="seg lab-kinds lab-geo-kinds" id="labExKinds"></div>
+        <p class="lab-geo-task" id="labExTask"></p>
+        <canvas id="labExPreview" width="10" height="10" aria-hidden="true"></canvas>
+        <div class="seg"><button class="btn" onclick="labExNew()"><span data-icon="dice"></span><span data-i18n="btnNewValues">Neue Werte</span></button></div>
       </div>
       <div id="labGeo" hidden>
         <div class="seg lab-kinds lab-geo-kinds" id="labGeoKinds"></div>
@@ -904,6 +923,8 @@ body.present #pbPillStatus { font-size: 18px; }
       </div>
       <div class="help-item"><div class="ic" data-icon="compass"></div><div><strong data-i18n="helpCompassT">Zirkel</strong><p data-i18n="helpCompass">Spitze ziehen: Zirkel einstechen. Mine ziehen: Radius aufziehen oder eine Strecke abgreifen. Griff oben drehen: Kreisbogen zeichnen. Mit dem Schloss bleibt der Radius fest.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="geo"></div><div><strong data-i18n="helpGeoT">Geodreieck und Lineal</strong><p data-i18n="helpGeo">Mit einem Finger verschieben, mit zwei Fingern drehen – oder am runden Pfeil drehen. Mit dem Bleistift an einer Kante entlangfahren ergibt eine gerade Linie.</p></div></div>
+      <div class="help-item"><div class="ic" data-icon="parab"></div><div><strong data-i18n="helpParabT">Parabelschablone</strong><p data-i18n="helpParab">Die Normalparabel y = x² mit 1 cm als Einheit.</p></div></div>
+      <div class="help-item"><div class="ic" data-icon="lab"></div><div><strong data-i18n="helpExT">Übungen</strong><p data-i18n="helpEx">Im Labor unter „Übungen“.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="point"></div><div><strong data-i18n="helpPointT">Punkte und Beschriftung</strong><p data-i18n="helpPoint">Punkte rasten an Schnittpunkten ein und werden automatisch benannt. Tippe einen Punkt erneut an, um ihn umzubenennen. Die Beschriftung lässt sich mit dem Punkt-Werkzeug um den Punkt herumziehen. Lange drücken verschiebt einen frei gesetzten Punkt – Strecken ziehen mit; konstruierte Punkte liegen fest. Texte greifst du mit dem Text-Werkzeug und ziehst sie an eine neue Stelle.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="eraser"></div><div><strong data-i18n="helpEraserT">Radierer</strong><p data-i18n="helpEraser">Antippen löscht genau ein Objekt – rot markiert, solange der Finger liegt; Punkte haben Vorrang vor Linien. Wischen radiert nur das berührte Stück aus Strecken, Kreisbögen und Strichen.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="image"></div><div><strong data-i18n="helpImageT">Bilder auf dem Blatt</strong><p data-i18n="helpImage">Das Bild-Symbol oben legt ein Foto oder eine Bilddatei aufs Blatt, z. B. eine Aufgabe aus dem Buch. Ecken ziehen ändert die Größe, Kanten ziehen schneidet zu, „Blass“ macht es durchscheinend. „Fertig“ heftet es fest – mit der Hand antippen, um es wieder zu bearbeiten. Bilder kommen mit ins PDF, aber nicht in QR-Codes.</p></div></div>
@@ -1010,6 +1031,7 @@ const i18n = {
     toolHand: 'Hand', toolPencil: 'Bleistift', toolMarker: 'Marker', toolEraser: 'Radierer',
     toolPoint: 'Punkt', toolText: 'Text', toolStyle: 'Farbe',
     instRuler: 'Lineal', instGeo: 'Geodreieck', instCompass: 'Zirkel',
+    instParab: 'Parabel', ariaParab: 'Parabelschablone',
     styleColor: 'Farbe', styleWidth: 'Strichstärke', styleMarker: 'Markerfarbe',
 
     sheetsTitle: 'Meine Blätter', btnNewSheet: 'Neues Blatt', btnImport: 'Importieren',
@@ -1062,6 +1084,8 @@ const i18n = {
     helpCompass: 'Spitze ziehen: Zirkel einstechen. Mine ziehen: Radius aufziehen oder eine Strecke abgreifen. Griff oben drehen: Kreisbogen zeichnen. Mit dem Schloss bleibt der Radius fest.',
     helpGeoT: 'Geodreieck und Lineal',
     helpGeo: 'Mit einem Finger verschieben, mit zwei Fingern drehen – oder am runden Pfeil drehen. Mit dem Bleistift an einer Kante entlangfahren ergibt eine gerade Linie.',
+    helpParabT: 'Parabelschablone',
+    helpParab: 'Die Normalparabel y = x² mit 1 cm als Einheit. Bewegen und drehen wie das Geodreieck; der Scheitel rastet auf Punkte ein. Mit dem Stift außen an der Kurve entlangfahren zeichnet die Parabel. Um 180° gedreht öffnet sie nach unten.',
     helpPointT: 'Punkte und Beschriftung',
     helpPoint: 'Punkte rasten an Schnittpunkten ein und werden automatisch benannt. Tippe einen Punkt erneut an, um ihn umzubenennen. Die Beschriftung lässt sich mit dem Punkt-Werkzeug um den Punkt herumziehen. Lange drücken verschiebt einen frei gesetzten Punkt – Strecken ziehen mit; konstruierte Punkte liegen fest. Texte greifst du mit dem Text-Werkzeug und ziehst sie an eine neue Stelle.',
     helpImageT: 'Bilder auf dem Blatt',
@@ -1098,7 +1122,7 @@ const i18n = {
     btnVideo: 'Als Video', videoTitle: 'Konstruktion als Video',
     btnSpeakAll: 'Vorlesen', btnSpeakStop: 'Vorlesen stoppen', ariaPbSpeak: 'Schritte beim Abspielen vorlesen',
     pdf_cloze: 'Beschreibung als Lückentext', pdf_clozeHint: 'Fachwörter werden zu Lücken, darunter ein Wortspeicher – zur Sprachförderung.', pdf_bankTitle: 'Wortspeicher:',
-    clozeWords: 'Strecke,Strecken,Kreisbogen,Kreisbögen,Kreis,Halbkreis,Radius,Mittelpunkt,Schnittpunkt,Schnittpunkte,Winkel,Schenkel,Senkrechte,Parallele,Lot,Mittelsenkrechte,Mittelsenkrechten,Winkelhalbierende,Winkelhalbierenden,Thaleskreis,Umkreis,Umkreises,Inkreis,Inkreises,Halbgerade,Gerade,Geraden,Geodreieck,Planfigur,Länge,Seite',
+    clozeWords: 'Strecke,Strecken,Kreisbogen,Kreisbögen,Kreis,Halbkreis,Radius,Mittelpunkt,Schnittpunkt,Schnittpunkte,Winkel,Schenkel,Senkrechte,Parallele,Lot,Mittelsenkrechte,Mittelsenkrechten,Winkelhalbierende,Winkelhalbierenden,Thaleskreis,Umkreis,Umkreises,Inkreis,Inkreises,Halbgerade,Gerade,Geraden,Geodreieck,Planfigur,Länge,Seite,Parabelschablone,Normalparabel,Parabel,Scheitel',
     videoMsg: 'Die Wiedergabe wird mit den Schritten als Untertitel aufgenommen – zum Beispiel für ein Erklärvideo in Moodle oder IServ. Während der Aufnahme bitte nichts antippen.',
     videoSpeed1: 'Normales Tempo', videoSpeed2: 'Doppeltes Tempo', recOn: 'Aufnahme läuft …', btnRecStop: 'Abbrechen',
     msgVideoUnsupported: 'Auf diesem Gerät ist die Videoaufnahme nicht verfügbar.', paywall_video: 'Der Video-Export gehört zur Vollversion.',
@@ -1177,6 +1201,75 @@ const i18n = {
     hint_more: 'Mehr Hilfe', hint_show: 'Zeig es mir', hint_ghost: 'Der nächste Schritt ist orange gestrichelt eingezeichnet.',
     hint_last: 'Mehr Hilfe gibt es nur noch mit der Lösung. Versuch es vorher noch einmal mit dem gestrichelten Schritt!',
     paywall_lab: 'Das Labor gehört zur Vollversion.',
+    labMode_ex: 'Übungen', btnNewValues: 'Neue Werte',
+    guide_geo: 'Das Geodreieck verschiebst du mit einem Finger und drehst es mit zwei Fingern oder am runden Pfeil. Die Millimeterskala auf der langen Kante beginnt in der Mitte bei 0 – lege die 0 genau auf den Anfangspunkt. Die Mittellinie steht senkrecht auf der langen Kante, die feinen Linien daneben laufen parallel zu ihr. Winkel liest du an der Gradskala ab, die an deinem ersten Schenkel bei 0° beginnt. Mit dem Stift an der Kante entlangfahren zeichnet eine gerade Linie.',
+    guide_compass: 'Zieh an der Spitze, um den Zirkel einzustechen – sie rastet auf Punkten ein. Zieh an der Mine, um ihn aufzuziehen; der Radius steht daneben. Mit dem Schloss bleibt er fest, auch zum Abgreifen einer Strecke: Spitze auf den einen Endpunkt, Mine auf den anderen. Dreh am Griff oben, um einen Kreis oder Bogen zu zeichnen.',
+    guide_parab: 'Die Schablone zeigt die Normalparabel y = x² mit 1 cm als Einheit. Leg den Scheitel auf den Scheitelpunkt S – auf Karopapier rastet er an den Kästchenecken ein. Für eine verschobene Parabel y = (x − d)² + e liegt S bei (d | e). Um 180° gedreht öffnet sie nach unten (y = −x² + e). Fahr mit dem Stift außen an der Kurve entlang.',
+    ex_xlen: 'Strecke', ex_xsenk: 'Senkrechte', ex_xpar: 'Parallele', ex_xwin: 'Winkel',
+    ex_xcirc: 'Kreis', ex_xcopy: 'Strecke abtragen', ex_xhex: 'Sechseck',
+    ex_xnorm: 'Normalparabel', ex_xshift: 'Verschoben', ex_xdown: 'Nach unten', ex_xpoint: 'Punkt ablesen',
+    ex_sheetTask: 'Übung: {name}',
+    ex_selfHint: 'Das Gerät liegt bereit. Wenn du fertig bist: „Prüfen“ tippen. Die Glühbirne hilft weiter.',
+    task_xlen: 'Zeichne mit dem Geodreieck von A aus eine Strecke AB mit der Länge {l}.',
+    task_xsenk: 'Zeichne mit dem Geodreieck die Senkrechte zur Geraden g im Punkt P.',
+    task_xpar: 'Zeichne mit dem Geodreieck oberhalb von g die Parallele zu g im Abstand {d}.',
+    task_xwin: 'Trage mit dem Geodreieck in A an der Strecke AB den Winkel α = {w} nach oben an.',
+    task_xcirc: 'Zeichne mit dem Zirkel um M einen Kreis mit dem Radius r = {r}.',
+    task_xcopy: 'Greif mit dem Zirkel die Länge der Strecke AB ab und trag sie von P aus nach rechts auf der Geraden g ab. Markiere den Endpunkt.',
+    task_xhex: 'Zeichne um M einen Kreis mit r = {r}. Trag den Radius sechsmal auf dem Kreis ab und verbinde die Punkte zu einem Sechseck.',
+    task_xnorm: 'Zeichne mit der Parabelschablone die Normalparabel {fn}.',
+    task_xshift: 'Zeichne mit der Parabelschablone die Parabel {fn}.',
+    task_xdown: 'Zeichne mit der Parabelschablone die Parabel {fn}.',
+    task_xpoint: 'Markiere auf der Normalparabel den Punkt P mit x = {x}.',
+    hint_xlen: 'Leg die 0 der Skala genau auf A und zähle die Zentimeter und Millimeter ab. Setz dort den Punkt B (Punkt-Werkzeug) und verbinde.',
+    hint_xsenk: 'Leg die Mittellinie des Geodreiecks auf g und den Nullpunkt genau auf P. Dann an der langen Kante entlangzeichnen.',
+    hint_xpar: 'Leg das Geodreieck so auf g, dass g genau auf der Hilfslinie mit dem richtigen Abstand liegt. Dann an der langen Kante entlangzeichnen.',
+    hint_xwin: 'Leg den Nullpunkt auf A und die lange Kante auf AB. Lies an der Skala ab, die bei B mit 0° beginnt, und setz dort eine Markierung.',
+    hint_xcirc: 'Stich den Zirkel in M ein und zieh ihn auf den Radius auf (oder tipp den Radius ein). Dann einmal ganz herum drehen.',
+    hint_xcopy: 'Spitze auf A, Mine auf B – jetzt hat der Zirkel die Länge von AB. Schloss zu, Zirkel in P einstechen und einen Bogen über g zeichnen.',
+    hint_xhex: 'Nach dem Kreis: Setz einen Punkt auf den Kreis. Stich dort ein (Radius bleibt gleich) und zeichne einen Bogen über den Kreis. Mit dem neuen Schnittpunkt weitermachen.',
+    hint_xnorm: 'Leg den Scheitel der Schablone auf den Ursprung (0 | 0). Sie öffnet nach oben – Drehung 0°.',
+    hint_xshift: 'Lies den Scheitel ab: Bei y = (x − d)² + e ist S = (d | e). Achtung: (x − 2)² verschiebt nach rechts, (x + 2)² nach links.',
+    hint_xdown: 'Das Minus vor x² heißt: Die Parabel öffnet nach unten. Dreh die Schablone um 180° und leg den Scheitel auf (0 | e).',
+    hint_xpoint: 'Leg die Schablone auf die gezeichnete Parabel. Mit dem Punkt-Werkzeug an der Kurve rastet x auf ganze Millimeter ein.',
+    chk_ex_lenNoB: 'Setz den Endpunkt B (Punkt-Werkzeug).',
+    chk_ex_parNoLine: 'Es fehlt noch die Parallele.',
+    chk_ex_parSide: 'Die Parallele liegt unterhalb von g – gefragt ist oberhalb.',
+    chk_ex_parDist: 'Deine Parallele hat den Abstand {got} zu g, gefragt sind {want}.',
+    chk_ex_parAngle: 'Deine Linie ist nicht parallel zu g (um {dev} gedreht).',
+    chk_ex_winNone: 'Es fehlt noch der freie Schenkel, der in A beginnt.',
+    chk_ex_winAngle: 'Dein Winkel misst {got}, gefragt sind {want}.',
+    chk_ex_circNone: 'Es fehlt noch der Kreis.',
+    chk_ex_circPartial: 'Das ist erst ein Bogen – zeichne den ganzen Kreis.',
+    chk_ex_circCenter: 'Der Kreis hat nicht M als Mittelpunkt ({d} daneben).',
+    chk_ex_circRadius: 'Dein Kreis hat den Radius {got}, gefragt sind {want}.',
+    chk_ex_copyNone: 'Markiere den Endpunkt der abgetragenen Strecke auf g.',
+    chk_ex_copyLen: 'Die abgetragene Strecke ist {got} lang, AB ist {want} lang.',
+    chk_ex_hexCircle: 'Es fehlt noch der Kreis um M mit dem richtigen Radius.',
+    chk_ex_hexLen: 'Nicht alle Seiten sind so lang wie der Radius – trag den Radius mit dem Zirkel ab.',
+    chk_ex_hexSides: 'Erst {n} von 6 Seiten sind gezeichnet.',
+    chk_ex_pbNone: 'Zeichne die Parabel mit der Parabelschablone.',
+    chk_ex_pbShort: 'Zeichne die Parabel weiter – mindestens von x = −2 bis x = 2 um den Scheitel.',
+    chk_ex_pbOpen: 'Die Parabel öffnet in die falsche Richtung.',
+    chk_ex_pbVertex: 'Der Scheitel liegt nicht an der richtigen Stelle ({d} daneben).',
+    chk_ex_ptNone: 'Markiere den Punkt P auf der Parabel.',
+    chk_ex_ptX: 'Dein Punkt liegt bei x = {got}, gesucht ist x = {want}.',
+    chk_ex_ptOff: 'Der x-Wert stimmt, aber der Punkt liegt nicht auf der Parabel.',
+    why_ex_sign: 'Achte auf die Vorzeichen: Bei y = (x − 2)² liegt der Scheitel bei x = +2, bei y = x² − 1 bei y = −1.',
+    why_ex_diam: 'Das ist der Durchmesser. Der Radius ist halb so groß.',
+    why_ex_pbOpen: 'Außerdem öffnet sie in die falsche Richtung.',
+    note_ex_noCompass: 'Richtig! Probier es auch einmal mit dem Zirkel: abgreifen und abtragen.',
+    d_say_xpar: 'Zeichne mit dem Geodreieck die Parallele zu g im geforderten Abstand.', s_say_xpar: 'Parallele zu g',
+    d_say_xcopy: 'Greif die Länge von AB ab und zeichne um P einen Bogen über g.', s_say_xcopy: 'Länge abtragen',
+    d_say_xhexArc: 'Stich in den letzten Punkt ein und zeichne mit demselben Radius einen Bogen über den Kreis.', s_say_xhexArc: 'Radius abtragen',
+    d_say_xS: 'Markiere den Scheitel S.', s_say_xS: 'Scheitel S',
+    d_say_xpt: 'Lege die Schablone auf die Parabel und markiere den Punkt P an der gesuchten Stelle.', s_say_xpt: 'Punkt P',
+    res_ex_lenNoB: 'B fehlt', res_ex_parNoLine: 'Parallele fehlt', res_ex_parSide: 'falsche Seite', res_ex_parDist: 'Abstand falsch', res_ex_parAngle: 'nicht parallel',
+    res_ex_winNone: 'Schenkel fehlt', res_ex_winAngle: 'Winkel falsch', res_ex_circNone: 'Kreis fehlt', res_ex_circPartial: 'nur Bogen', res_ex_circCenter: 'Mittelpunkt falsch', res_ex_circRadius: 'Radius falsch',
+    res_ex_copyNone: 'Punkt fehlt', res_ex_copyLen: 'Länge falsch', res_ex_hexCircle: 'Kreis fehlt', res_ex_hexLen: 'Seiten ungleich', res_ex_hexSides: 'Seiten fehlen',
+    res_ex_pbNone: 'Parabel fehlt', res_ex_pbShort: 'zu kurz', res_ex_pbOpen: 'falsch geöffnet', res_ex_pbVertex: 'Scheitel falsch', res_ex_ptNone: 'Punkt fehlt', res_ex_ptX: 'x falsch', res_ex_ptOff: 'nicht auf der Parabel',
+    res_ex_sign: 'Vorzeichen', res_ex_diam: 'Durchmesser statt Radius',
+    helpExT: 'Übungen', helpEx: 'Im Labor unter „Übungen“ (kostenlos): Anleitung und Grundlagenübungen zu Geodreieck, Zirkel und Parabelschablone – mit „Prüfen“, Hilfen und Vorführung.',
     labMode_tri: 'Kongruenzsätze', labMode_geo: 'Grundkonstruktionen', btnNewFigure: 'Neue Figur',
     labMode_body: 'Körper & Netze', body_cube: 'Würfel', body_cuboid: 'Quader', body_prism3: 'Dreiecksprisma', body_pyramid4: 'Pyramide (Quadrat)', body_cylinder: 'Zylinder',
     body_prismn: 'Prisma (n-Eck)', body_pyramidrect: 'Pyramide (Rechteck)', body_pyramidn: 'Pyramide (n-Eck)', body_tetra: 'Tetraeder', body_octa: 'Oktaeder', body_cone: 'Kegel', body_sphere: 'Kugel',
@@ -1329,6 +1422,13 @@ const i18n = {
     d_cross: 'Der Schnittpunkt von {a} und {b} ist {p}.', d_crossU: 'Markiere den Schnittpunkt von {a} und {b}.',
     d_on: 'Markiere auf {a} den Punkt {p}.', d_onU: 'Markiere einen Punkt auf {a}.',
     d_point: 'Zeichne einen Punkt {p}.', d_pointU: 'Zeichne einen Punkt.',
+    d_parab: 'Lege den Scheitel der Parabelschablone auf {s} und zeichne die Parabel.',
+    d_parabUp: 'Lege den Scheitel der Parabelschablone auf {s} und zeichne die nach oben geöffnete Normalparabel.',
+    d_parabDown: 'Lege den Scheitel der Parabelschablone auf {s} und zeichne die nach unten geöffnete Normalparabel.',
+    d_parabU: 'Zeichne mit der Parabelschablone eine Parabel.',
+    d_parabUUp: 'Zeichne mit der Parabelschablone eine nach oben geöffnete Normalparabel.',
+    d_parabUDown: 'Zeichne mit der Parabelschablone eine nach unten geöffnete Normalparabel.',
+    s_parab: 'Parabel', s_vertex: 'Scheitel {s}',
     d_other: 'Skizze und Beschriftung.',
     dv_segN: 'der Strecke {n}', dv_seg: 'der Strecke', dv_arcN: 'dem Kreisbogen um {c}', dv_arc: 'dem Kreisbogen',
     dv_circleN: 'dem Kreis um {c}', dv_circle: 'dem Kreis',
@@ -1353,6 +1453,7 @@ const i18n = {
     toolHand: 'Hand', toolPencil: 'Pencil', toolMarker: 'Marker', toolEraser: 'Eraser',
     toolPoint: 'Point', toolText: 'Text', toolStyle: 'Colour',
     instRuler: 'Ruler', instGeo: 'Set square', instCompass: 'Compass',
+    instParab: 'Parabola', ariaParab: 'Parabola template',
     styleColor: 'Colour', styleWidth: 'Line width', styleMarker: 'Marker colour',
 
     sheetsTitle: 'My sheets', btnNewSheet: 'New sheet', btnImport: 'Import',
@@ -1405,6 +1506,8 @@ const i18n = {
     helpCompass: 'Drag the needle to set the compass down. Drag the lead to open it or to take a length from a line. Turn the handle on top to draw an arc. The lock keeps the radius fixed.',
     helpGeoT: 'Set square and ruler',
     helpGeo: 'Move with one finger, rotate with two – or use the round arrow. Run the pencil along an edge to draw a straight line.',
+    helpParabT: 'Parabola template',
+    helpParab: 'The standard parabola y = x² with 1 cm as unit. Move and rotate it like the set square; the vertex snaps to points. Run the pencil along the outside of the curve to draw the parabola. Rotated by 180° it opens downwards.',
     helpPointT: 'Points and labels',
     helpPoint: 'Points snap to intersections and are named automatically. Tap a point again to rename it. With the point tool, drag a label around its point. Press and hold to move a freely placed point – segments follow; constructed points stay put. Grab a text with the text tool and drag it to a new place.',
     helpImageT: 'Pictures on the sheet',
@@ -1441,7 +1544,7 @@ const i18n = {
     btnVideo: 'As video', videoTitle: 'Construction as a video',
     btnSpeakAll: 'Read aloud', btnSpeakStop: 'Stop reading', ariaPbSpeak: 'Read steps aloud during playback',
     pdf_cloze: 'Description as gap text', pdf_clozeHint: 'Technical terms become gaps, with a word bank below – for language support.', pdf_bankTitle: 'Word bank:',
-    clozeWords: 'segment,arc,arcs,circle,semicircle,radius,centre,intersection,intersections,angle,arm,arms,perpendicular bisector,perpendicular,parallel,angle bisector,bisector,Thales circle,circumcircle,incircle,ray,line,set square,plan figure,length,side',
+    clozeWords: 'segment,arc,arcs,circle,semicircle,radius,centre,intersection,intersections,angle,arm,arms,perpendicular bisector,perpendicular,parallel,angle bisector,bisector,Thales circle,circumcircle,incircle,ray,line,set square,plan figure,length,side,parabola template,standard parabola,parabola,vertex',
     videoMsg: 'The playback is recorded with the steps as subtitles – for example for an explainer video on your learning platform. Please do not tap anything while recording.',
     videoSpeed1: 'Normal speed', videoSpeed2: 'Double speed', recOn: 'Recording …', btnRecStop: 'Cancel',
     msgVideoUnsupported: 'Video recording is not available on this device.', paywall_video: 'Video export is part of the full version.',
@@ -1519,6 +1622,75 @@ const i18n = {
     chk_sides: 'Still to draw: side(s) {list}.',
     chk_impTitle: 'This task has no solution',
     paywall_lab: 'The lab is part of the full version.',
+    labMode_ex: 'Exercises', btnNewValues: 'New values',
+    guide_geo: 'Move the set square with one finger; turn it with two fingers or the round arrow. The millimetre scale on the long edge starts at 0 in the middle – put the 0 exactly on the starting point. The centre line is perpendicular to the long edge, the fine lines beside it run parallel to it. Read angles on the scale that starts at 0° on your first arm. Run the pencil along an edge to draw a straight line.',
+    guide_compass: 'Drag the needle to set the compass down – it snaps to points. Drag the lead to open it; the radius is shown next to it. The lock keeps it fixed, also for taking a length: needle on one end point, lead on the other. Turn the handle on top to draw a circle or an arc.',
+    guide_parab: 'The template shows the standard parabola y = x² with 1 cm as unit. Put its vertex on the vertex S – on squared paper it snaps to the grid corners. For a shifted parabola y = (x − d)² + e, S is at (d | e). Turned by 180° it opens downwards (y = −x² + e). Run the pencil along the outside of the curve.',
+    ex_xlen: 'Line segment', ex_xsenk: 'Perpendicular', ex_xpar: 'Parallel', ex_xwin: 'Angle',
+    ex_xcirc: 'Circle', ex_xcopy: 'Copy a length', ex_xhex: 'Hexagon',
+    ex_xnorm: 'Standard parabola', ex_xshift: 'Shifted', ex_xdown: 'Downwards', ex_xpoint: 'Find a point',
+    ex_sheetTask: 'Exercise: {name}',
+    ex_selfHint: 'The tool is ready. When you are done, tap “Check”. The light bulb gives hints.',
+    task_xlen: 'Use the set square to draw a line segment AB of length {l}, starting at A.',
+    task_xsenk: 'Use the set square to draw the perpendicular to the line g at the point P.',
+    task_xpar: 'Use the set square to draw the parallel to g above g at a distance of {d}.',
+    task_xwin: 'Use the set square to draw the angle α = {w} at A on AB, opening upwards.',
+    task_xcirc: 'Use the compasses to draw a circle around M with radius r = {r}.',
+    task_xcopy: 'Take the length of AB with the compasses and mark it off from P to the right along the line g. Mark the end point.',
+    task_xhex: 'Draw a circle around M with r = {r}. Mark off the radius six times around the circle and join the points to form a hexagon.',
+    task_xnorm: 'Use the parabola template to draw the standard parabola {fn}.',
+    task_xshift: 'Use the parabola template to draw the parabola {fn}.',
+    task_xdown: 'Use the parabola template to draw the parabola {fn}.',
+    task_xpoint: 'Mark the point P with x = {x} on the standard parabola.',
+    hint_xlen: 'Put the 0 of the scale exactly on A and count the centimetres and millimetres. Place point B there (point tool) and join.',
+    hint_xsenk: 'Put the centre line of the set square on g and its zero exactly on P. Then draw along the long edge.',
+    hint_xpar: 'Put the set square on g so that g lies exactly on the guide line with the right distance. Then draw along the long edge.',
+    hint_xwin: 'Put the zero on A and the long edge on AB. Read the scale that starts at 0° at B and make a mark there.',
+    hint_xcirc: 'Put the needle on M and open the compasses to the radius (or type the radius). Then turn once all the way round.',
+    hint_xcopy: 'Needle on A, lead on B – now the compasses hold the length of AB. Lock, put the needle on P and draw an arc across g.',
+    hint_xhex: 'After the circle: place a point on the circle. Put the needle there (same radius) and draw an arc across the circle. Continue from the new intersection.',
+    hint_xnorm: 'Put the vertex of the template on the origin (0 | 0). It opens upwards – rotation 0°.',
+    hint_xshift: 'Read off the vertex: for y = (x − d)² + e, S = (d | e). Careful: (x − 2)² shifts to the right, (x + 2)² to the left.',
+    hint_xdown: 'The minus in front of x² means the parabola opens downwards. Turn the template by 180° and put the vertex on (0 | e).',
+    hint_xpoint: 'Put the template on the drawn parabola. With the point tool on the curve, x snaps to whole millimetres.',
+    chk_ex_lenNoB: 'Place the end point B (point tool).',
+    chk_ex_parNoLine: 'The parallel is still missing.',
+    chk_ex_parSide: 'The parallel is below g – it should be above.',
+    chk_ex_parDist: 'Your parallel is {got} from g, the task asks for {want}.',
+    chk_ex_parAngle: 'Your line is not parallel to g (turned by {dev}).',
+    chk_ex_winNone: 'The free arm starting at A is still missing.',
+    chk_ex_winAngle: 'Your angle measures {got}, the task asks for {want}.',
+    chk_ex_circNone: 'The circle is still missing.',
+    chk_ex_circPartial: 'That is only an arc – draw the whole circle.',
+    chk_ex_circCenter: 'The circle is not centred on M ({d} off).',
+    chk_ex_circRadius: 'Your circle has radius {got}, the task asks for {want}.',
+    chk_ex_copyNone: 'Mark the end point of the copied length on g.',
+    chk_ex_copyLen: 'The copied length is {got}, AB is {want} long.',
+    chk_ex_hexCircle: 'The circle around M with the right radius is still missing.',
+    chk_ex_hexLen: 'Not all sides are as long as the radius – mark off the radius with the compasses.',
+    chk_ex_hexSides: 'Only {n} of 6 sides are drawn.',
+    chk_ex_pbNone: 'Draw the parabola with the parabola template.',
+    chk_ex_pbShort: 'Draw more of the parabola – at least from x = −2 to x = 2 around the vertex.',
+    chk_ex_pbOpen: 'The parabola opens the wrong way.',
+    chk_ex_pbVertex: 'The vertex is not in the right place ({d} off).',
+    chk_ex_ptNone: 'Mark the point P on the parabola.',
+    chk_ex_ptX: 'Your point is at x = {got}, the task asks for x = {want}.',
+    chk_ex_ptOff: 'The x value is right, but the point is not on the parabola.',
+    why_ex_sign: 'Watch the signs: for y = (x − 2)² the vertex is at x = +2, for y = x² − 1 it is at y = −1.',
+    why_ex_diam: 'That is the diameter. The radius is half of it.',
+    why_ex_pbOpen: 'It also opens the wrong way.',
+    note_ex_noCompass: 'Correct! Try it with the compasses too: take the length and mark it off.',
+    d_say_xpar: 'Use the set square to draw the parallel to g at the required distance.', s_say_xpar: 'Parallel to g',
+    d_say_xcopy: 'Take the length of AB and draw an arc around P across g.', s_say_xcopy: 'Copy length',
+    d_say_xhexArc: 'Put the needle on the last point and draw an arc across the circle with the same radius.', s_say_xhexArc: 'Mark off radius',
+    d_say_xS: 'Mark the vertex S.', s_say_xS: 'Vertex S',
+    d_say_xpt: 'Put the template on the parabola and mark the point P at the required place.', s_say_xpt: 'Point P',
+    res_ex_lenNoB: 'B missing', res_ex_parNoLine: 'parallel missing', res_ex_parSide: 'wrong side', res_ex_parDist: 'distance wrong', res_ex_parAngle: 'not parallel',
+    res_ex_winNone: 'arm missing', res_ex_winAngle: 'angle wrong', res_ex_circNone: 'circle missing', res_ex_circPartial: 'only an arc', res_ex_circCenter: 'centre wrong', res_ex_circRadius: 'radius wrong',
+    res_ex_copyNone: 'point missing', res_ex_copyLen: 'length wrong', res_ex_hexCircle: 'circle missing', res_ex_hexLen: 'unequal sides', res_ex_hexSides: 'sides missing',
+    res_ex_pbNone: 'parabola missing', res_ex_pbShort: 'too short', res_ex_pbOpen: 'opens wrong way', res_ex_pbVertex: 'vertex wrong', res_ex_ptNone: 'point missing', res_ex_ptX: 'x wrong', res_ex_ptOff: 'not on parabola',
+    res_ex_sign: 'signs', res_ex_diam: 'diameter, not radius',
+    helpExT: 'Exercises', helpEx: 'In the lab under “Exercises” (free): a guide and basic exercises for the set square, compasses and parabola template – with “Check”, hints and a demonstration.',
     labMode_tri: 'Congruence', labMode_geo: 'Basic constructions', btnNewFigure: 'New figure',
     labMode_body: 'Solids & nets', body_cube: 'Cube', body_cuboid: 'Cuboid', body_prism3: 'Triangular prism', body_pyramid4: 'Pyramid (square)', body_cylinder: 'Cylinder',
     body_prismn: 'Prism (n-gon)', body_pyramidrect: 'Pyramid (rectangle)', body_pyramidn: 'Pyramid (n-gon)', body_tetra: 'Tetrahedron', body_octa: 'Octahedron', body_cone: 'Cone', body_sphere: 'Sphere',
@@ -1670,6 +1842,13 @@ const i18n = {
     d_cross: 'The intersection of {a} and {b} is {p}.', d_crossU: 'Mark the intersection of {a} and {b}.',
     d_on: 'Mark the point {p} on {a}.', d_onU: 'Mark a point on {a}.',
     d_point: 'Draw a point {p}.', d_pointU: 'Draw a point.',
+    d_parab: 'Place the vertex of the parabola template on {s} and draw the parabola.',
+    d_parabUp: 'Place the vertex of the parabola template on {s} and draw the upward-opening standard parabola.',
+    d_parabDown: 'Place the vertex of the parabola template on {s} and draw the downward-opening standard parabola.',
+    d_parabU: 'Draw a parabola with the parabola template.',
+    d_parabUUp: 'Draw an upward-opening standard parabola with the parabola template.',
+    d_parabUDown: 'Draw a downward-opening standard parabola with the parabola template.',
+    s_parab: 'Parabola', s_vertex: 'vertex {s}',
     d_other: 'Sketch and labels.',
     dv_segN: 'the line segment {n}', dv_seg: 'the line segment', dv_arcN: 'the arc with centre {c}', dv_arc: 'the arc',
     dv_circleN: 'the circle with centre {c}', dv_circle: 'the circle',
@@ -2355,6 +2534,89 @@ function geoDegPoint(inst, deg, inset) {
   return locToWorld(inst, tlen * Math.cos(phi), -tlen * Math.sin(phi));
 }
 
+/* ---------- Parabelschablone (1.0.3) ----------
+   Normalparabel y = x² mit 1 cm als Einheit. Lokal (mm, y nach unten):
+   Scheitel im Ursprung, Kurve y = −x²/10 für |x| ≤ PARAB.half, also bis
+   (±3 | 9) cm. Das Kunststoffteil füllt das Innere der Parabel bis zur
+   Oberkante y = −PARAB.depth; gezeichnet wird außen an der Kurve entlang.
+   Drehpunkt ist der Scheitel – um 180° gedreht öffnet sie nach unten. */
+const PARAB = { half: 30, depth: 90, a: 0.1, handle: 62 };
+function parabLocal(u) { return { x: u, y: -PARAB.a * u * u }; }
+function parabPoint(inst, u) { const l = parabLocal(u); return locToWorld(inst, l.x, l.y); }
+/* Nächster Kurvenparameter u (= lokales x) zu einem lokalen Punkt, ohne
+   Begrenzung auf die Schablone. Minimum von (u − px)² + (a·u² + py)²:
+   2a²·u³ + (1 + 2a·py)·u − px = 0. Für py ≥ −1/(2a) ist die Ableitung
+   streng steigend (genau eine Lösung); darüber (tief im Inneren) können es
+   drei sein – dann gewinnt die nächste. */
+function parabNearestU(px, py) {
+  const a = PARAB.a, A = 2 * a * a, B = 1 + 2 * a * py;
+  const f = u => A * u * u * u + B * u - px, df = u => 3 * A * u * u + B;
+  const starts = [px, 0];
+  if (B < 0) { const r = Math.sqrt(-B / A); starts.push(r * 1.2, -r * 1.2); }
+  let best = null, bestD = Infinity;
+  for (let u of starts) {
+    for (let i = 0; i < 60; i++) {
+      const d = df(u);
+      if (Math.abs(d) < 1e-12) break;
+      const step = f(u) / d;
+      u -= step;
+      if (Math.abs(step) < 1e-11) break;
+    }
+    if (!isFinite(u)) continue;
+    const dd = (u - px) ** 2 + (a * u * u + py) ** 2;
+    if (dd < bestD) { bestD = dd; best = u; }
+  }
+  return best === null ? clamp(px, -PARAB.half, PARAB.half) : best;
+}
+/* Treffer an der Kurve: u (auf die Schablone begrenzt), s = Abstand mit
+   Vorzeichen (> 0 außerhalb, also auf der Papierseite), over = wie weit
+   der nächste Kurvenpunkt über das Ende der Schablone hinausläge (mm). */
+function parabHit(inst, wx, wy) {
+  const l = worldToLoc(inst, wx, wy);
+  const raw = parabNearestU(l.x, l.y);
+  const u = clamp(raw, -PARAB.half, PARAB.half);
+  const c = parabLocal(u);
+  const nl = Math.hypot(u * 2 * PARAB.a, 1);
+  const nx = 2 * PARAB.a * u / nl, ny = 1 / nl;   // nach außen
+  const s = (l.x - c.x) * nx + (l.y - c.y) * ny;
+  const dd = Math.hypot(l.x - c.x, l.y - c.y);
+  return { u, s: Math.abs(raw - u) > 1e-9 ? Math.sign(s || 1) * dd : s, over: Math.abs(raw - u) };
+}
+function parabContains(inst, wx, wy) {
+  const l = worldToLoc(inst, wx, wy);
+  return Math.abs(l.x) <= PARAB.half && l.y >= -PARAB.depth && l.y <= -PARAB.a * l.x * l.x;
+}
+/* Kurvenstück von u0 bis u1 als Punktliste (Weltmaß) für einen Strich.
+   Dicht genug für 0,02 mm Abweichung am Scheitel (Krümmungsradius 5 mm),
+   danach ausgedünnt. */
+function parabStrokePts(inst, u0, u1) {
+  const n = Math.max(2, Math.ceil(Math.abs(u1 - u0) / 0.25));
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const w = parabPoint(inst, u0 + (u1 - u0) * i / n); pts.push(w.x, w.y); }
+  return simplify(pts, 0.02);
+}
+/* Markierung eines Parabelstrichs: Scheitel und Drehung der Schablone beim
+   Zeichnen. Daraus folgen der Schritt in der Beschreibung („Scheitel auf S“)
+   und die Lage der Schablone in der Wiedergabe. Gerundet wie im QR-Code. */
+function parabMeta(inst) {
+  return { via: 'parab', p: [qsRound(inst.x, 4), qsRound(inst.y, 4), qsRound(angDiff(0, inst.rot), 6)] };
+}
+function parabInstOf(m) { return { x: m.p[0], y: m.p[1], rot: m.p[2] }; }
+/* Fremde Markierung (Datei, QR-Code) nur übernehmen, wenn der Strich auch
+   wirklich auf dieser Parabel liegt – sonst bliebe ein gewöhnlicher Strich. */
+const PARAB_META_TOL = 0.3;
+function parabMetaOk(m, pts) {
+  if (!m || m.via !== 'parab' || !Array.isArray(m.p) || m.p.length !== 3 || !m.p.every(isNum)) return false;
+  if (Math.abs(m.p[0]) > LIMITS.coord || Math.abs(m.p[1]) > LIMITS.coord || Math.abs(m.p[2]) > 4) return false;
+  if (!Array.isArray(pts) || pts.length < 4) return false;
+  const inst = parabInstOf(m);
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    const h = parabHit(inst, pts[i], pts[i + 1]);
+    if (h.over > 0.5 || Math.abs(h.s) > PARAB_META_TOL) return false;
+  }
+  return true;
+}
+
 /* ---------- Zirkel ---------- */
 const COMPASS = { minR: 0, maxR: 200, legExtra: 35, grip: 16 };
 function compassParts(c) {
@@ -2438,7 +2700,8 @@ function cleanRs(rs) {
   return null;
 }
 /* Ausgangsfigur einer Aufgabe (m.giv) und feste Sätze in der Beschreibung (m.say) */
-const SAY_KEYS = ['lot', 'senk', 'par', 'lotM', 'msk', 'mskAB', 'mskBC', 'whXY', 'wh', 'whA', 'whB', 'umkM', 'inkM', 'thalM', 'thalCircle'];
+const SAY_KEYS = ['lot', 'senk', 'par', 'lotM', 'msk', 'mskAB', 'mskBC', 'whXY', 'wh', 'whA', 'whB', 'umkM', 'inkM', 'thalM', 'thalCircle',
+  'xpar', 'xcopy', 'xhexArc', 'xS', 'xpt'];
 function withGiv(o, clean) {
   if (o.m && o.m.giv === true) clean.m = Object.assign(clean.m || {}, { giv: true });
   if (o.m && SAY_KEYS.includes(o.m.say)) clean.m = Object.assign(clean.m || {}, { say: o.m.say });
@@ -2485,7 +2748,9 @@ function sanitizeObject(o, newId) {
       }
       const st = { id: newId, type: 'stroke', pts, c: col, w, al };
       if (o.m && o.m.plan === true) st.m = { plan: true };
-      return st;
+      else if (o.m && o.m.via === 'parab' && parabMetaOk(o.m, pts)) st.m = { via: 'parab', p: o.m.p.slice() };
+      /* Ausgangsfigur einer Übung (gegebene Parabel) */
+      return o.m && o.m.plan === true ? st : withGiv(o, st);
     }
     case 'text': {
       if (!need('x', 'y')) return null;
@@ -2493,6 +2758,8 @@ function sanitizeObject(o, newId) {
       if (!text.trim()) return null;
       const tx = { id: newId, type: 'text', x: o.x, y: o.y, text, size: cleanNum(o.size, 2, 40, 5), c: col };
       if (o.m && o.m.plan === true) tx.m = { plan: true };
+      /* Achsenbeschriftung einer Übung gehört zur Ausgangsfigur */
+      else if (o.m && o.m.giv === true) tx.m = { giv: true };
       return tx;
     }
     case 'image': {
@@ -2612,6 +2879,8 @@ function sanitizeDoc(raw, newDocId, now, opts) {
     task: sanitizeTask(raw.task),
     /* Kennung des QR-Links, aus dem das Blatt stammt (doppeltes Scannen) */
     src: typeof raw.src === 'string' && /^[0-9a-z]{1,13}$/.test(raw.src) ? raw.src : null,
+    /* Vorführung bzw. Lösung einer Übung: es gibt höchstens eine, die nächste ersetzt sie */
+    exDemo: raw.exDemo === true,
     /* höchste genutzte Hilfestufe (0–4) */
     help: Math.round(cleanNum(raw.help, 0, 4, 0)),
     view: { cx: cleanNum(view.cx, -LIMITS.coord, LIMITS.coord, 0), cy: cleanNum(view.cy, -LIMITS.coord, LIMITS.coord, 0), zoom: cleanNum(view.zoom, 0.2, 10, 1) },
@@ -2619,19 +2888,24 @@ function sanitizeDoc(raw, newDocId, now, opts) {
   };
 }
 
+/* Zeichenreihenfolge der Geräte (das letzte liegt oben). Der Zirkel steht
+   immer mit darin; gezeichnet wird er trotzdem zuletzt. */
+const INST_ORDER = ['ruler', 'geo', 'parab', 'compass'];
+const INST_FLAT = ['ruler', 'geo', 'parab'];      // Geräte mit Kanten
 function defaultInst() {
   return {
     ruler: { on: false, x: 0, y: 40, rot: 0 },
     geo: { on: false, x: 0, y: 60, rot: 0 },
+    parab: { on: false, x: 0, y: 50, rot: 0 },
     compass: { on: false, nx: -20, ny: 0, r: 40, ang: 0, lock: false, pid: null, rs: { t: 'set' } },
-    order: ['ruler', 'geo', 'compass']
+    order: INST_ORDER.slice()
   };
 }
 function sanitizeInst(raw) {
   const d = defaultInst();
   if (!raw || typeof raw !== 'object') return d;
   const C = LIMITS.coord;
-  for (const k of ['ruler', 'geo']) {
+  for (const k of INST_FLAT) {
     const s = raw[k];
     if (s && typeof s === 'object') {
       d[k].on = !!s.on;
@@ -2651,8 +2925,12 @@ function sanitizeInst(raw) {
     d.compass.pid = cleanId(c.pid);
     d.compass.rs = cleanRs(c.rs) || { t: 'set' };
   }
-  if (Array.isArray(raw.order) && raw.order.length === 3 &&
-      ['ruler', 'geo', 'compass'].every(k => raw.order.includes(k))) d.order = raw.order.slice();
+  if (Array.isArray(raw.order) && raw.order.length === INST_ORDER.length &&
+      INST_ORDER.every(k => raw.order.includes(k))) d.order = raw.order.slice();
+  /* Blätter von vor 1.0.3 kennen die Parabelschablone nicht: ihre
+     Reihenfolge bleibt, die Schablone kommt ganz nach unten. */
+  else if (Array.isArray(raw.order) && raw.order.length === 3 &&
+      ['ruler', 'geo', 'compass'].every(k => raw.order.includes(k))) d.order = ['parab'].concat(raw.order);
   return d;
 }
 
@@ -3023,6 +3301,18 @@ function describe(objects, lang, T) {
       if (p) assign(st, p.id);
       return;
     }
+    /* Parabel an der Schablone: ein Schritt je Lage der Schablone – Teile
+       derselben Parabel (radiert oder in Stücken gezeichnet) gehören dazu. */
+    /* Marker an der Schablone (durchscheinend) ist Hervorhebung, kein
+       Konstruktionsschritt – wie Markerstriche am Lineal. */
+    if (o.type === 'stroke' && o.m && o.m.via === 'parab' && (o.al == null || o.al >= 1)) {
+      const prev = steps[steps.length - 1];
+      if (prev && prev.kind === 'parab' && !pending.length && prev.o.m.p.every((v, j) => Math.abs(v - o.m.p[j]) < 1e-6)) { assign(prev, o.id); return; }
+      const st = push({ kind: 'parab', ids: [o.id], o });
+      const p = unknownAt(o.m.p[0], o.m.p[1]);
+      if (p) assign(st, p.id);
+      return;
+    }
     if (o.type === 'point') {
       const on = geoBefore(o, i, null);
       if (on.length >= 2) { addCross(o, on); return; }
@@ -3116,6 +3406,15 @@ function describe(objects, lang, T) {
         st.text = fill(o.label ? 'd_point' : 'd_pointU', { p: o.label });
         st.short = fill('s_point') + (o.label ? ' ' + o.label : '');
         break;
+      case 'parab': {
+        /* Bildschirm-y zeigt nach unten: Drehung 0 öffnet nach oben. */
+        const [vx, vy, vr] = o.m.p, sp = pointAt(vx, vy);
+        const up = Math.abs(angDiff(0, vr)) < 1e-4, down = Math.abs(angDiff(Math.PI, vr)) < 1e-4;
+        const key = sp ? (up ? 'd_parabUp' : down ? 'd_parabDown' : 'd_parab') : (up ? 'd_parabUUp' : down ? 'd_parabUDown' : 'd_parabU');
+        st.text = fill(key, { s: sp && sp.label });
+        st.short = fill('s_parab') + (sp ? ' · ' + fill('s_vertex', { s: sp.label }) : '');
+        break;
+      }
       default:
         st.text = fill('d_other');
         st.short = fill('s_other');
@@ -3335,7 +3634,7 @@ function labPlan(kind, g, sols, origin, lang, T) {
    Spiegelbild und Lage sind egal – es geht um Kongruenz. */
 const LAB_TOL = { side: 1.5, angle: 1.5 };
 function checkTask(task, objects) {
-  if (GEO_KINDS.includes(task.kind)) return checkGeoTask(task, objects);
+  if (FIX_KINDS.includes(task.kind)) return checkGeoTask(task, objects);
   const sol = solveTriangle(task.kind, task.given);
   if (!sol.sols.length) return { ok: false, impossible: sol.reason, issues: [] };
   const find = (...ls) => objects.find(o => o.type === 'point' && ls.includes(o.label)) || null;
@@ -3413,10 +3712,11 @@ function geoSolutionSteps(kind, g, lang, T) {
   return { objects: start.concat(objs), steps: describe(start.concat(objs), lang, T).filter(st => st.kind !== 'given') };
 }
 function taskProgress(task, objects, lang, T) {
-  if (GEO_KINDS.includes(task.kind)) {
-    /* Ausgangsfigur liegt fest – keine Ausrichtung nötig */
+  if (FIX_KINDS.includes(task.kind)) {
+    /* Ausgangsfigur liegt fest – keine Ausrichtung nötig. Parabelstriche
+       zählen mit (Übungen zur Parabelschablone). */
     const sol = geoSolutionSteps(task.kind, task.given, lang, T);
-    const geo = objects.filter(o => (o.type === 'segment' || o.type === 'arc') && !(o.m && (o.m.plan || o.m.giv)));
+    const geo = objects.filter(o => (o.type === 'segment' || o.type === 'arc' || (o.type === 'stroke' && o.m && o.m.via === 'parab')) && !(o.m && (o.m.plan || o.m.giv)));
     const pts = objects.filter(o => o.type === 'point' && !(o.m && o.m.giv));
     const id = p => p;
     const done = sol.steps.map(st => stepDone(st, sol.objects, id, geo, pts));
@@ -3462,7 +3762,9 @@ function stepDone(st, solObjs, map, geo, pts) {
   for (const o of objs) {
     if (o.type === 'point') {
       const p = map(o);
-      if (pts.some(q => dist(q.x, q.y, p.x, p.y) < 2.5)) hit++;
+      /* Scheitel: die Schablone rastet auch ohne gesetzten Punkt dort ein */
+      if (pts.some(q => dist(q.x, q.y, p.x, p.y) < 2.5) ||
+          (o.m && o.m.say === 'xS' && geo.some(q => q.type === 'stroke' && dist(q.m.p[0], q.m.p[1], p.x, p.y) < 2.5))) hit++;
     } else if (o.type === 'segment') {
       const a = map({ x: o.x1, y: o.y1 }), b = map({ x: o.x2, y: o.y2 });
       const dir = Math.atan2(b.y - a.y, b.x - a.x);
@@ -3473,6 +3775,9 @@ function stepDone(st, solObjs, map, geo, pts) {
     } else if (o.type === 'arc') {
       const c = map({ x: o.cx, y: o.cy });
       if (geo.some(q => q.type === 'arc' && dist(q.cx, q.cy, c.x, c.y) < 2 && Math.abs(q.r - o.r) < 2)) hit++;
+    } else if (o.type === 'stroke' && o.m && o.m.via === 'parab') {
+      /* nur bei festen Aufgaben (Übungen): keine Ausrichtung */
+      if (geo.some(q => q.type === 'stroke' && dist(q.m.p[0], q.m.p[1], o.m.p[0], o.m.p[1]) < 2 && Math.abs(angDiff(q.m.p[2], o.m.p[2])) < 3 * DEG)) hit++;
     }
   }
   return objs.length === 1 ? hit === 1 : hit >= Math.ceil(objs.length / 2);
@@ -3685,6 +3990,8 @@ function geoValid(kind, g) {
 /* Prüfung. Schülerobjekte = alles außer Ausgangsfigur und Planfigur. */
 function checkGeoTask(task, objects) {
   const GT = GEO_TASKS[task.kind], g = task.given;
+  if (GT.base) return checkGeoTask({ kind: GT.base, given: g }, objects);
+  if (GT.check) { const r = GT.check(g, exMine(objects), objects); return { ok: r.ok, issues: r.issues, notes: r.notes || [] }; }
   const mine = objects.filter(o => !(o.m && (o.m.giv || o.m.plan)) && (o.al == null || o.al >= 1));
   const segs = mine.filter(o => o.type === 'segment'), arcs = mine.filter(o => o.type === 'arc');
   const issues = [], notes = [];
@@ -3756,9 +4063,284 @@ function checkGeoTask(task, objects) {
 function geoStart(kind, g) { return GEO_TASKS[kind].start(g); }
 function geoSolution(kind, g) { return GEO_TASKS[kind].solution(g); }
 
+/* ---------- Übungen (1.0.3) ----------
+   Grundlagen je Gerät: Geodreieck, Zirkel, Parabelschablone. Gleiche Bauart
+   wie die Grundkonstruktionen (feste Ausgangsfigur, Musterlösung mit
+   Metadaten für Beschreibung und Vorführung), aber mit eigener Prüfung
+   (check → issues mit k = 'ex_…'). Kostenlos; Übungsblätter zählen nicht
+   zur Blattgrenze. Koordinatensystem: 1 cm = 10 mm, y zeigt im Heft nach
+   oben (Weltmaß: nach unten), Ursprung bei (ox|oy). */
+const EX_GROUPS = { geo: ['xlen', 'xsenk', 'xpar', 'xwin'], compass: ['xcirc', 'xcopy', 'xhex'], parab: ['xnorm', 'xshift', 'xdown', 'xpoint'] };
+const EX_KINDS = [].concat(EX_GROUPS.geo, EX_GROUPS.compass, EX_GROUPS.parab);
+const EX_TOL = { len: 1, angle: 1.5, center: 1, r: 1, vertex: 1, rot: 2 };
+function exGroupOf(kind) { for (const g of Object.keys(EX_GROUPS)) if (EX_GROUPS[g].includes(kind)) return g; return null; }
+/* Nur die Zeichnung des Schülers: ohne Ausgangsfigur, Planfigur und Marker */
+const exMine = objects => objects.filter(o => !(o.m && (o.m.giv || o.m.plan)) && (o.al == null || o.al >= 1));
+const exInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const GTXT = (p, text, m) => ({ type: 'text', x: p.x, y: p.y, text, size: 3.6, c: GINK, m: Object.assign({ giv: true }, m || {}) });
+/* Koordinatensystem als Ausgangsfigur: Achsen mit Pfeil, Striche je cm,
+   Beschriftung x, y und 1. Bereiche in cm (Heft-Koordinaten). */
+function exAxes(g, x0, x1, y0, y1) {
+  const O = { x: g.ox, y: g.oy }, W = (cx, cy) => ({ x: O.x + cx * 10, y: O.y - cy * 10 });
+  const out = [gSeg(W(x0, 0), W(x1 + 0.6, 0), 'ruler', GIV), gSeg(W(0, y0), W(0, y1 + 0.6), 'ruler', GIV)];
+  const xe = W(x1 + 0.6, 0), ye = W(0, y1 + 0.6);
+  out.push(gSeg({ x: xe.x - 2, y: xe.y - 1.2 }, xe, 'ruler', GIV), gSeg({ x: xe.x - 2, y: xe.y + 1.2 }, xe, 'ruler', GIV));
+  out.push(gSeg({ x: ye.x - 1.2, y: ye.y + 2 }, ye, 'ruler', GIV), gSeg({ x: ye.x + 1.2, y: ye.y + 2 }, ye, 'ruler', GIV));
+  for (let i = Math.ceil(x0); i <= x1; i++) if (i) { const p = W(i, 0); out.push(gSeg({ x: p.x, y: p.y - 1.2 }, { x: p.x, y: p.y + 1.2 }, 'ruler', GIV)); }
+  for (let j = Math.ceil(y0); j <= y1; j++) if (j) { const p = W(0, j); out.push(gSeg({ x: p.x - 1.2, y: p.y }, { x: p.x + 1.2, y: p.y }, 'ruler', GIV)); }
+  const t1 = W(1, 0), u1 = W(0, 1);
+  out.push(GTXT({ x: xe.x - 1, y: xe.y + 6 }, 'x'), GTXT({ x: ye.x + 3, y: ye.y + 2 }, 'y'),
+    GTXT({ x: t1.x - 0.9, y: t1.y + 5.5 }, '1'), GTXT({ x: u1.x - 4.5, y: u1.y + 1.3 }, '1'));
+  return out;
+}
+/* Parabel als Strich wie von der Schablone, Scheitel V (Welt), Drehung rot */
+function exParabStroke(V, rot, m) {
+  const inst = { x: V.x, y: V.y, rot };
+  return { type: 'stroke', pts: parabStrokePts(inst, -PARAB.half, PARAB.half), c: GINK, w: 0.5, al: 1, m: Object.assign(parabMeta(inst), m || {}) };
+}
+/* Schülerparabel prüfen: Scheitel V und Drehung rot gesucht, dazu mindestens
+   x = ±2 cm um den Scheitel gezeichnet. sign: Scheitel gespiegelt (Vorzeichen
+   in der Gleichung verwechselt). */
+function exCheckParab(mine, V, rot, mirrors) {
+  const ps = mine.filter(o => o.type === 'stroke' && o.m && o.m.via === 'parab');
+  if (!ps.length) return { ok: false, issues: [{ k: 'ex_pbNone' }] };
+  const fits = ps.filter(o => dist(o.m.p[0], o.m.p[1], V.x, V.y) <= EX_TOL.vertex && Math.abs(angDiff(o.m.p[2], rot)) <= EX_TOL.rot * DEG);
+  if (fits.length) {
+    const inst = { x: V.x, y: V.y, rot };
+    let lo = Infinity, hi = -Infinity;
+    for (const o of fits) for (let i = 0; i + 1 < o.pts.length; i += 2) { const l = worldToLoc(inst, o.pts[i], o.pts[i + 1]); lo = Math.min(lo, l.x); hi = Math.max(hi, l.x); }
+    if (lo > -19.5 || hi < 19.5) return { ok: false, issues: [{ k: 'ex_pbShort' }] };
+    return { ok: true, issues: [] };
+  }
+  const best = ps.slice().sort((a, b) => dist(a.m.p[0], a.m.p[1], V.x, V.y) - dist(b.m.p[0], b.m.p[1], V.x, V.y))[0];
+  const dv = dist(best.m.p[0], best.m.p[1], V.x, V.y), turned = Math.abs(angDiff(best.m.p[2], rot)) > EX_TOL.rot * DEG;
+  if (dv <= EX_TOL.vertex && turned) return { ok: false, issues: [{ k: 'ex_pbOpen' }] };
+  const is = { k: 'ex_pbVertex', d: dv };
+  if ((mirrors || []).some(M => dist(best.m.p[0], best.m.p[1], M.x, M.y) <= EX_TOL.vertex)) is.why = 'ex_sign';
+  else if (turned) is.why = 'ex_pbOpen';
+  return { ok: false, issues: [is] };
+}
+/* Gleichung als Text, z. B. y = (x − 2)² + 1 bzw. y = −x² + 3 */
+function exFn(g, kind) {
+  const m = '−', num = v => String(Math.abs(v));
+  if (kind === 'xnorm') return 'y = x²';
+  if (kind === 'xdown') return 'y = ' + m + 'x²' + (g.e ? (g.e > 0 ? ' + ' : ' ' + m + ' ') + num(g.e) : '');
+  const xs = g.d ? '(x ' + (g.d > 0 ? m : '+') + ' ' + num(g.d) + ')²' : 'x²';
+  return 'y = ' + xs + (g.e ? (g.e > 0 ? ' + ' : ' ' + m + ' ') + num(g.e) : '');
+}
+const EX_TASKS = {
+  /* Geodreieck: Strecke abmessen und zeichnen */
+  xlen: {
+    keys: ['ax', 'ay', 'l'],
+    valid: g => g.l >= 20 && g.l <= 150,
+    random: rng => ({ ax: -40, ay: 10, l: exInt(rng, 35, 95) }),
+    start: g => [gPt(gp(g, 'a'), 'A', 3, GIV)],
+    solution: g => { const A = gp(g, 'a'), B = { x: A.x + g.l, y: A.y }; return [gSeg(A, B, 'geo'), gPt(B, 'B', 1)]; },
+    params: g => ({ l: ['cm', g.l] }),
+    check(g, mine) {
+      /* Endpunkt: der Punkt B – oder, falls anders benannt, der einzige neue Punkt */
+      const pts = mine.filter(o => o.type === 'point');
+      const A = gp(g, 'a'), B = pts.find(o => o.label === 'B') || (pts.length === 1 ? pts[0] : null);
+      if (!B) return { ok: false, issues: [{ k: 'ex_lenNoB' }] };
+      const issues = [], got = dist(A.x, A.y, B.x, B.y);
+      if (Math.abs(got - g.l) > EX_TOL.len) {
+        const is = { k: 'side', key: 'AB', got, want: g.l };
+        if (Math.abs(Math.abs(got - g.l) - 10) <= EX_TOL.len) is.why = 'cm'; else if (Math.abs(got - g.l) <= 3) is.why = 'close';
+        issues.push(is);
+      }
+      if (!mine.some(o => o.type === 'segment' && distToSeg(A.x, A.y, o.x1, o.y1, o.x2, o.y2) < 0.5 && distToSeg(B.x, B.y, o.x1, o.y1, o.x2, o.y2) < 0.5)) issues.push({ k: 'sides', list: ['AB'] });
+      return { ok: !issues.length, issues };
+    }
+  },
+  /* Geodreieck: Parallele im Abstand d oberhalb von g */
+  xpar: {
+    keys: ['g1x', 'g1y', 'g2x', 'g2y', 'd'],
+    valid: g => g.g2x - g.g1x >= 40 && g.d >= 10 && g.d <= 40 && Math.abs(gdir(gp(g, 'g1'), gp(g, 'g2'))) < 0.6,
+    random: rng => { const a = (rng() - 0.5) * 0.5, y = 25; return { g1x: -60, g1y: Math.round(y - 60 * Math.tan(a)), g2x: 60, g2y: Math.round(y + 60 * Math.tan(a)), d: 5 * exInt(rng, 3, 7) }; },
+    start: g => [gSeg(gp(g, 'g1'), gp(g, 'g2'), 'ruler', { giv: true, name: 'g' })],
+    solution: g => {
+      const a = gp(g, 'g1'), ang = gdir(a, gp(g, 'g2')), mid = gmid(a, gp(g, 'g2'));
+      return [gLine(gpol(mid, g.d, ang - Math.PI / 2), ang, 55, 'geo', { say: 'xpar' })];
+    },
+    params: g => ({ d: ['cm', g.d] }),
+    check(g, mine) {
+      const a = gp(g, 'g1'), ang = gdir(a, gp(g, 'g2'));
+      /* Abstand mit Vorzeichen: > 0 oberhalb (im Heft) */
+      const side = p => (p.x - a.x) * Math.sin(ang) - (p.y - a.y) * Math.cos(ang);
+      const cand = mine.filter(o => o.type === 'segment' && dist(o.x1, o.y1, o.x2, o.y2) >= 20).map(o => {
+        const m = { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 };
+        return { o, dev: lineAngle(gdir({ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }), ang), s: side(m) };
+      }).filter(c => Math.abs(c.s) > 2);
+      if (!cand.length) return { ok: false, issues: [{ k: 'ex_parNoLine' }] };
+      const par = cand.filter(c => c.dev <= EX_TOL.angle);
+      const good = par.find(c => Math.abs(c.s - g.d) <= 0.8);
+      if (good) return { ok: true, issues: [] };
+      const near = par.sort((p, q) => Math.abs(Math.abs(p.s) - g.d) - Math.abs(Math.abs(q.s) - g.d))[0];
+      if (near && Math.abs(-near.s - g.d) <= 0.8) return { ok: false, issues: [{ k: 'ex_parSide' }] };
+      if (near) return { ok: false, issues: [{ k: 'ex_parDist', got: Math.abs(near.s), want: g.d, u: 'cm' }] };
+      const best = cand.sort((p, q) => p.dev - q.dev)[0];
+      return { ok: false, issues: [{ k: 'ex_parAngle', dev: best.dev }] };
+    }
+  },
+  /* Geodreieck: Winkel in A an AB antragen (nach oben) */
+  xwin: {
+    keys: ['ax', 'ay', 'bx', 'by', 'w'],
+    valid: g => dist(g.ax, g.ay, g.bx, g.by) >= 40 && g.w >= 10 && g.w <= 170,
+    random: rng => { let w; do w = 5 * exInt(rng, 4, 32); while (w === 90); return { ax: -30, ay: 25, bx: 50, by: 25, w }; },
+    start: g => [gSeg(gp(g, 'a'), gp(g, 'b'), 'ruler', GIV), gPt(gp(g, 'a'), 'A', 5, GIV), gPt(gp(g, 'b'), 'B', 7, GIV)],
+    solution: g => { const A = gp(g, 'a'); return [gSeg(A, gpol(A, 60, gdir(A, gp(g, 'b')) - g.w * DEG), 'geo', { angle: { deg: g.w, sym: 'α' } })]; },
+    params: g => ({ w: ['deg', g.w] }),
+    check(g, mine) {
+      const A = gp(g, 'a'), ref = gdir(A, gp(g, 'b'));
+      const legs = [];
+      for (const o of mine) {
+        if (o.type !== 'segment') continue;
+        for (const [s, e] of [[{ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }], [{ x: o.x2, y: o.y2 }, { x: o.x1, y: o.y1 }]]) {
+          if (dist(s.x, s.y, A.x, A.y) <= 1 && dist(s.x, s.y, e.x, e.y) >= 15) legs.push(Math.abs(angDiff(ref, gdir(s, e))) / DEG);
+        }
+      }
+      if (!legs.length) return { ok: false, issues: [{ k: 'ex_winNone' }] };
+      if (legs.some(w => Math.abs(w - g.w) <= EX_TOL.angle)) return { ok: true, issues: [] };
+      const got = legs.sort((p, q) => Math.abs(p - g.w) - Math.abs(q - g.w))[0];
+      const is = { k: 'ex_winAngle', got, want: g.w, u: 'deg' };
+      if (Math.abs(got - (180 - g.w)) <= EX_TOL.angle) is.why = 'scale';
+      return { ok: false, issues: [is] };
+    }
+  },
+  /* Zirkel: Kreis mit Radius r um M */
+  xcirc: {
+    keys: ['mx', 'my', 'r'],
+    valid: g => g.r >= 10 && g.r <= 60,
+    random: rng => ({ mx: 0, my: 0, r: 5 * exInt(rng, 3, 9) }),
+    start: g => [gPt(gp(g, 'm'), 'M', 3, GIV)],
+    solution: g => [gArc(gp(g, 'm'), g.r, 0, TAU, GBLUE, { rs: { t: 'typed' } })],
+    params: g => ({ r: ['cm', g.r] }),
+    check(g, mine) {
+      const M = gp(g, 'm'), arcs = mine.filter(o => o.type === 'arc');
+      if (!arcs.length) return { ok: false, issues: [{ k: 'ex_circNone' }] };
+      const good = arcs.find(a => dist(a.cx, a.cy, M.x, M.y) <= EX_TOL.center && Math.abs(a.r - g.r) <= EX_TOL.r);
+      if (good) return Math.abs(good.sweep) >= TAU - 0.35 ? { ok: true, issues: [] } : { ok: false, issues: [{ k: 'ex_circPartial' }] };
+      const best = arcs.slice().sort((p, q) => dist(p.cx, p.cy, M.x, M.y) - dist(q.cx, q.cy, M.x, M.y))[0];
+      if (dist(best.cx, best.cy, M.x, M.y) > EX_TOL.center) return { ok: false, issues: [{ k: 'ex_circCenter', d: dist(best.cx, best.cy, M.x, M.y) }] };
+      const is = { k: 'ex_circRadius', got: best.r, want: g.r, u: 'cm' };
+      if (Math.abs(best.r - 2 * g.r) <= EX_TOL.r) is.why = 'ex_diam';
+      else if (Math.abs(Math.abs(best.r - g.r) - 10) <= EX_TOL.r) is.why = 'cm';
+      return { ok: false, issues: [is] };
+    }
+  },
+  /* Zirkel: Länge von AB abgreifen und von P aus auf g abtragen */
+  xcopy: {
+    keys: ['ax', 'ay', 'bx', 'by', 'g1x', 'g1y', 'g2x', 'g2y', 'px', 'py'],
+    valid: g => { const L = dist(g.ax, g.ay, g.bx, g.by); return L >= 20 && L <= 70 && dist(g.g1x, g.g1y, g.g2x, g.g2y) >= L + 30 && lineDist(gp(g, 'p'), gp(g, 'g1'), gdir(gp(g, 'g1'), gp(g, 'g2'))) < 0.05; },
+    random: rng => { const L = exInt(rng, 25, 55), a = -0.3 - rng() * 0.6; return { ax: -50, ay: -10, bx: Math.round(-50 + L * Math.cos(a)), by: Math.round(-10 + L * Math.sin(a)), g1x: -60, g1y: 30, g2x: 70, g2y: 30, px: -45, py: 30 }; },
+    start: g => [gSeg(gp(g, 'a'), gp(g, 'b'), 'ruler', GIV), gPt(gp(g, 'a'), 'A', 5, GIV), gPt(gp(g, 'b'), 'B', 1, GIV),
+      gSeg(gp(g, 'g1'), gp(g, 'g2'), 'ruler', { giv: true, name: 'g' }), gPt(gp(g, 'p'), 'P', 2, GIV)],
+    solution: g => {
+      const A = gp(g, 'a'), B = gp(g, 'b'), P = gp(g, 'p'), L = dist(A.x, A.y, B.x, B.y), Q = gpol(P, L, gdir(gp(g, 'g1'), gp(g, 'g2')));
+      return [gArcOver(P, L, [Q], 0.3, GBLUE, { say: 'xcopy' }), gPt(Q, 'Q', 6)];
+    },
+    params: () => ({}),
+    check(g, mine) {
+      const A = gp(g, 'a'), B = gp(g, 'b'), P = gp(g, 'p'), L = dist(A.x, A.y, B.x, B.y), g1 = gp(g, 'g1'), ang = gdir(g1, gp(g, 'g2'));
+      const on = mine.filter(o => o.type === 'point' && lineDist(o, g1, ang) <= 0.8 && dist(o.x, o.y, P.x, P.y) > 3);
+      if (!on.length) return { ok: false, issues: [{ k: 'ex_copyNone' }] };
+      const best = on.sort((p, q) => Math.abs(dist(p.x, p.y, P.x, P.y) - L) - Math.abs(dist(q.x, q.y, P.x, P.y) - L))[0];
+      const got = dist(best.x, best.y, P.x, P.y);
+      if (Math.abs(got - L) > EX_TOL.len) return { ok: false, issues: [{ k: 'ex_copyLen', got, want: L, u: 'cm' }] };
+      const notes = mine.some(o => o.type === 'arc' && dist(o.cx, o.cy, P.x, P.y) <= 1 && Math.abs(o.r - L) <= EX_TOL.r) ? [] : ['ex_noCompass'];
+      return { ok: true, issues: [], notes };
+    }
+  },
+  /* Zirkel: regelmäßiges Sechseck im Kreis (Radius sechsmal abtragen) */
+  xhex: {
+    keys: ['mx', 'my', 'r'],
+    valid: g => g.r >= 15 && g.r <= 45,
+    random: rng => ({ mx: 0, my: 0, r: 5 * exInt(rng, 4, 7) }),
+    start: g => [gPt(gp(g, 'm'), 'M', 7, GIV)],
+    solution: g => {
+      const M = gp(g, 'm'), V = [0, 1, 2, 3, 4, 5].map(i => gpol(M, g.r, -Math.PI / 2 + i * Math.PI / 3));
+      const L = 'ABCDEF', out = [gArc(M, g.r, 0, TAU, GBLUE, { rs: { t: 'typed' } }), gPt(V[0], 'A', 2)];
+      for (let i = 1; i < 6; i++) out.push(gArcOver(V[i - 1], g.r, [V[i]], 0.18, GRED, { say: 'xhexArc' }), gPt(V[i], L[i], [1, 0, 6, 4, 3][i - 1]));
+      for (let i = 0; i < 6; i++) out.push(gSeg(V[i], V[(i + 1) % 6], 'ruler'));
+      return out;
+    },
+    params: g => ({ r: ['cm', g.r] }),
+    check(g, mine) {
+      const M = gp(g, 'm');
+      const circ = mine.find(o => o.type === 'arc' && dist(o.cx, o.cy, M.x, M.y) <= EX_TOL.center + 0.5 && Math.abs(o.r - g.r) <= EX_TOL.r + 0.5 && Math.abs(o.sweep) >= TAU - 0.35);
+      if (!circ) return { ok: false, issues: [{ k: 'ex_hexCircle' }] };
+      const onC = p => Math.abs(dist(p.x, p.y, M.x, M.y) - g.r) <= 1.2;
+      const chords = mine.filter(o => o.type === 'segment' && onC({ x: o.x1, y: o.y1 }) && onC({ x: o.x2, y: o.y2 }));
+      const good = chords.filter(o => Math.abs(dist(o.x1, o.y1, o.x2, o.y2) - g.r) <= 1.2);
+      /* verschiedene Seiten: nach der Richtung des Mittelpunkts (auf 30° genau) */
+      const dirs = new Set(good.map(o => Math.round(normAng(Math.atan2((o.y1 + o.y2) / 2 - M.y, (o.x1 + o.x2) / 2 - M.x)) / (Math.PI / 6)) % 12));
+      if (dirs.size >= 6) return { ok: true, issues: [] };
+      if (chords.length > good.length) return { ok: false, issues: [{ k: 'ex_hexLen' }] };
+      return { ok: false, issues: [{ k: 'ex_hexSides', n: dirs.size, u: 'n' }] };
+    }
+  },
+  /* Parabel: Normalparabel y = x² */
+  xnorm: {
+    keys: ['ox', 'oy'],
+    valid: () => true,
+    random: () => ({ ox: 0, oy: 50 }),
+    start: g => exAxes(g, -4, 4, -1, 9),
+    solution: g => { const V = { x: g.ox, y: g.oy }; return [gPt(V, 'S', 3, { say: 'xS' }), exParabStroke(V, 0)]; },
+    params: g => ({ fn: ['fn', exFn(g, 'xnorm')] }),
+    check: (g, mine) => exCheckParab(mine, { x: g.ox, y: g.oy }, 0)
+  },
+  /* Parabel: verschoben, Scheitel S(d|e) */
+  xshift: {
+    keys: ['ox', 'oy', 'd', 'e'],
+    valid: g => Number.isInteger(g.d) && Number.isInteger(g.e) && Math.abs(g.d) <= 3 && g.e >= -3 && g.e <= 3 && (g.d || g.e),
+    random: rng => { let d, e; do { d = exInt(rng, -3, 3); e = exInt(rng, -2, 3); } while (!d || (!d && !e)); return { ox: 0, oy: 50, d, e }; },
+    start: g => exAxes(g, Math.min(-1, g.d - 4), Math.max(1, g.d + 4), Math.min(-1, g.e - 1), Math.max(1, g.e + 9)),
+    solution: g => { const V = { x: g.ox + 10 * g.d, y: g.oy - 10 * g.e }; return [gPt(V, 'S', 3, { say: 'xS' }), exParabStroke(V, 0)]; },
+    params: g => ({ fn: ['fn', exFn(g, 'xshift')] }),
+    check: (g, mine) => exCheckParab(mine, { x: g.ox + 10 * g.d, y: g.oy - 10 * g.e }, 0,
+      [{ x: g.ox - 10 * g.d, y: g.oy - 10 * g.e }, { x: g.ox + 10 * g.d, y: g.oy + 10 * g.e }, { x: g.ox - 10 * g.d, y: g.oy + 10 * g.e }].filter(p => dist(p.x, p.y, g.ox + 10 * g.d, g.oy - 10 * g.e) > 2))
+  },
+  /* Parabel: nach unten geöffnet, y = −x² + e */
+  xdown: {
+    keys: ['ox', 'oy', 'e'],
+    valid: g => Number.isInteger(g.e) && g.e >= 0 && g.e <= 6,
+    random: rng => ({ ox: 0, oy: 50, e: exInt(rng, 1, 5) }),
+    start: g => exAxes(g, -4, 4, Math.min(-1, g.e - 9), Math.max(1, g.e + 1)),
+    solution: g => { const V = { x: g.ox, y: g.oy - 10 * g.e }; return [gPt(V, 'S', 1, { say: 'xS' }), exParabStroke(V, Math.PI)]; },
+    params: g => ({ fn: ['fn', exFn(g, 'xdown')] }),
+    check: (g, mine) => exCheckParab(mine, { x: g.ox, y: g.oy - 10 * g.e }, Math.PI, g.e ? [{ x: g.ox, y: g.oy + 10 * g.e }] : [])
+  },
+  /* Parabel: Punkt auf der gezeichneten Normalparabel markieren */
+  xpoint: {
+    keys: ['ox', 'oy', 'x'],
+    valid: g => Number.isInteger(g.x) && Math.abs(g.x) <= 28 && g.x % 5 === 0 && g.x !== 0,
+    random: rng => ({ ox: 0, oy: 50, x: [-25, -15, -5, 5, 15, 25][exInt(rng, 0, 5)] }),
+    start: g => exAxes(g, -4, 4, -1, 9).concat([exParabStroke({ x: g.ox, y: g.oy }, 0, { giv: true })]),
+    solution: g => [gPt({ x: g.ox + g.x, y: g.oy - g.x * g.x / 10 }, 'P', g.x > 0 ? 3 : 5, { say: 'xpt' })],
+    params: g => ({ x: ['coord', g.x] }),
+    check(g, mine) {
+      const P = { x: g.ox + g.x, y: g.oy - g.x * g.x / 10 }, pts = mine.filter(o => o.type === 'point');
+      if (!pts.length) return { ok: false, issues: [{ k: 'ex_ptNone' }] };
+      if (pts.some(p => dist(p.x, p.y, P.x, P.y) <= 1.2)) return { ok: true, issues: [] };
+      const onPar = p => Math.abs(parabHit({ x: g.ox, y: g.oy, rot: 0 }, p.x, p.y).s) <= 1;
+      const best = pts.slice().sort((p, q) => dist(p.x, p.y, P.x, P.y) - dist(q.x, q.y, P.x, P.y))[0];
+      if (onPar(best)) return { ok: false, issues: [{ k: 'ex_ptX', got: best.x - g.ox, want: g.x, u: 'coord' }] };
+      if (Math.abs(best.x - P.x) <= 1) return { ok: false, issues: [{ k: 'ex_ptOff' }] };
+      return { ok: false, issues: [{ k: 'ex_ptNone' }] };
+    }
+  }
+};
+/* Senkrechte: wie die Grundkonstruktion (Prüfung, Lösung, Hilfen) */
+EX_TASKS.xsenk = Object.assign({}, GEO_TASKS.senk, { base: 'senk', params: () => ({}) });
+for (const k of EX_KINDS) GEO_TASKS[k] = EX_TASKS[k];
+/* Aufgaben mit fester Ausgangsfigur: Grundkonstruktionen und Übungen */
+const FIX_KINDS = GEO_KINDS.concat(EX_KINDS);
+const taskBase = kind => (GEO_TASKS[kind] && GEO_TASKS[kind].base) || kind;
+const isExKind = kind => EX_KINDS.includes(kind);
+
 function sanitizeTask(t) {
   if (!t || typeof t !== 'object' || !t.given || typeof t.given !== 'object') return null;
-  if (GEO_KINDS.includes(t.kind)) {
+  if (FIX_KINDS.includes(t.kind)) {
     const given = {};
     for (const k of GEO_TASKS[t.kind].keys) given[k] = t.given[k];
     return geoValid(t.kind, given) ? { kind: t.kind, given } : null;
@@ -4993,6 +5575,9 @@ function utf8Decode(bytes) {
    LINK_V = höchste Fassung, die diese App LIEST. Geschrieben wird v1, wo es
    passt (ältere Apps lesen den Code dann auch), v2 nur für volle Blätter. */
 const LINK_SCHEME = 'zirkelwerk', LINK_V = 2, LINK_MAX = 4000;
+/* Aufgaben-Links (a) lesen bis Fassung 3 (Übungen ab 1.0.3), Blätter und
+   Rückmeldungen bis LINK_V. */
+const LINK_V_TASK = 3;
 const QS_TYPES = ['point', 'segment', 'arc', 'stroke', 'text'];
 const QS_FIELDS = { point: ['x', 'y', 'label', 'ld', 'c'], segment: ['x1', 'y1', 'x2', 'y2', 'c', 'w', 'al', 'd'],
   arc: ['cx', 'cy', 'r', 'a0', 'sweep', 'c', 'w', 'al'], stroke: ['pts', 'c', 'w', 'al'], text: ['x', 'y', 'text', 'size', 'c'] };
@@ -5023,8 +5608,10 @@ function b64uDecode(s) {
 const qsRound = (v, d) => { const f = Math.pow(10, d); const r = Math.round(v * f) / f; return Object.is(r, -0) ? 0 : r; };
 function linkForTask(task) {
   const g = task.given;
-  const keys = GEO_KINDS.includes(task.kind) ? GEO_TASKS[task.kind].keys : LAB_GIVEN[task.kind];
-  return LINK_SCHEME + '://a?v=1&k=' + task.kind + keys.map(k => '&' + k + '=' + qsRound(g[k], 2)).join('');
+  const keys = FIX_KINDS.includes(task.kind) ? GEO_TASKS[task.kind].keys : LAB_GIVEN[task.kind];
+  /* Übungen ab 1.0.3 als v=3: ältere Apps melden dann „bitte aktualisieren“
+     statt „kein gültiger Code“. */
+  return LINK_SCHEME + '://a?v=' + (isExKind(task.kind) ? 3 : 1) + '&k=' + task.kind + keys.map(k => '&' + k + '=' + qsRound(g[k], 2)).join('');
 }
 /* bin: nur für v2 – Freihand landet dann als Binärdaten in bin, in der
    Zeile steht 0 als Platzhalter (Reihenfolge der Striche = Reihenfolge in bin). */
@@ -5321,9 +5908,9 @@ function parseLink(url) {
   }
   const v = Number(q.v);
   if (!Number.isInteger(v) || v < 1) return { ok: false, err: 'invalid' };
-  if (v > LINK_V) return { ok: false, err: 'newer' };
+  if (v > (m[1].toLowerCase() === 'a' ? LINK_V_TASK : LINK_V)) return { ok: false, err: 'newer' };
   if (m[1].toLowerCase() === 'a') {
-    const keys = LAB_KINDS.includes(q.k) ? LAB_GIVEN[q.k] : GEO_KINDS.includes(q.k) ? GEO_TASKS[q.k].keys : null;
+    const keys = LAB_KINDS.includes(q.k) ? LAB_GIVEN[q.k] : FIX_KINDS.includes(q.k) ? GEO_TASKS[q.k].keys : null;
     if (!keys) return { ok: false, err: 'invalid' };
     const given = {};
     for (const k of keys) { if (!/^-?\d+(\.\d+)?$/.test(q[k] || '')) return { ok: false, err: 'invalid' }; given[k] = Number(q[k]); }
@@ -5376,7 +5963,7 @@ function linkKey(url) {
 /* =========================================================
    APP – Oberfläche, Eingabe, Speicher
    ========================================================= */
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const BUNDLE_ID = 'de.zirkelwerk.app';
 const PRODUCT_FULL = 'de.zirkelwerk.app.vollversion';
 const SUPPORT_MAIL = 'smaehlmann.appdev@gmail.com';
@@ -5492,6 +6079,7 @@ const ICONS = {
   text: '<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>',
   ruler: '<rect x="2.5" y="8" width="19" height="8" rx="1.2"/><path d="M6 8v3M9 8v2M12 8v3M15 8v2M18 8v3"/>',
   geo: '<path d="M2.5 18h19L12 8.5z"/><path d="M12 18v-9.5" stroke-dasharray="1.5 1.5"/><path d="M8 18a4 4 0 0 1 8 0"/>',
+  parab: '<path d="M4 3.5Q12 30 20 3.5"/><path d="M12 16.75V4" stroke-dasharray="1.5 1.5"/><path d="M10.2 16.75a1.8 1.8 0 0 1 3.6 0"/>',
   compass: '<circle cx="12" cy="4.5" r="1.6"/><path d="M12 2v1"/><path d="M11.2 6 6 20"/><path d="M12.8 6 18 20"/><path d="M8.2 14h7.6"/>',
   import: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   exportI: '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
@@ -5630,9 +6218,12 @@ function dbTx(mode, fn) {
   });
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
-async function dbCount() {
-  if (!DB.ok) return DB.mem.size;
-  return (await dbRun('readonly', s => s.count())) || 0;
+/* Blätter für die Grenze der kostenlosen Fassung: Übungsblätter (mit einer
+   Übung als Aufgabe) zählen nicht – die Übungen sind frei. Wird die Aufgabe
+   entfernt, zählt das Blatt wieder mit. Vorführungen/Lösungen einer Übung
+   (exDemo) zählen auch nicht; davon bleibt immer nur die letzte. */
+async function countSheets() {
+  return (await dbAll()).filter(d => !d.exDemo && !(d.task && isExKind(d.task.kind))).length;
 }
 async function dbAll() {
   if (!DB.ok) return [...DB.mem.values()].map(clone);
@@ -5931,6 +6522,7 @@ function renderOver() {
   for (const kind of doc.inst.order) {
     if (kind === 'compass' || !doc.inst[kind].on) continue;
     if (kind === 'ruler') drawRuler(ctx, doc.inst.ruler, k);
+    else if (kind === 'parab') drawParab(ctx, doc.inst.parab, k);
     else drawGeo(ctx, doc.inst.geo, k);
   }
   if (doc.inst.compass.on) drawCompass(ctx, doc.inst.compass, k);
@@ -5979,6 +6571,7 @@ function drawHintGhost(ctx, objs, k) {
     if (o.type === 'segment') { ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); }
     else if (o.type === 'arc') { if (isFullCircle(o)) ctx.arc(o.cx, o.cy, o.r, 0, TAU); else ctx.arc(o.cx, o.cy, o.r, o.a0, o.a0 + o.sweep, o.sweep < 0); }
     else if (o.type === 'point') { ctx.setLineDash([]); ctx.arc(o.x, o.y, Math.max(1.2, 5 / k), 0, TAU); }
+    else if (o.type === 'stroke') { ctx.moveTo(o.pts[0], o.pts[1]); for (let i = 2; i + 1 < o.pts.length; i += 2) ctx.lineTo(o.pts[i], o.pts[i + 1]); }   /* Parabel (Übungen) */
     ctx.stroke(); ctx.setLineDash([2.5, 1.8]);
   }
   ctx.restore();
@@ -6009,6 +6602,13 @@ function drawGesturePreview(ctx, k) {
     ctx.strokeStyle = G.style.c; ctx.lineWidth = Math.max(G.style.w, 1 / k);
     ctx.lineCap = G.style.al < 1 ? 'butt' : 'round';
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.restore();
+  } else if (G.kind === 'pedge') {
+    ctx.save();
+    ctx.globalAlpha = G.style.al;
+    ctx.globalCompositeOperation = G.style.al < 1 ? 'multiply' : 'source-over';
+    ctx.strokeStyle = G.style.c; ctx.lineWidth = Math.max(G.style.w, 1 / k);
+    strokePath(ctx, parabStrokePts(doc.inst.parab, G.u0, G.u1));
     ctx.restore();
   } else if (G.kind === 'carc') {
     const c = doc.inst.compass;
@@ -6159,6 +6759,81 @@ function drawGeo(ctx, g, k) {
     drawRotateHandle(ctx, 0, -h + 22, k);
   });
 }
+/* Parabelschablone: Kunststoff im Inneren der Normalparabel, Scheitel mit
+   Halbkreis wie der Nullpunkt am Geodreieck, Symmetrieachse mit
+   cm-Teilung, Hilfslinien bei y = 1 und y = 4 (zu x = ±1 und ±2) und
+   Marken an der Kurve bei jedem halben Zentimeter. */
+function parabOutline(ctx) {
+  ctx.beginPath();
+  const n = 60;
+  for (let i = 0; i <= n; i++) {
+    const p = parabLocal(-PARAB.half + 2 * PARAB.half * i / n);
+    if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+  }
+  ctx.closePath();
+}
+function drawParab(ctx, g, k) {
+  const H = PARAB.half, D = PARAB.depth;
+  withInst(ctx, g, () => {
+    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 10 * dpr; ctx.shadowOffsetY = 3 * dpr;
+    ctx.fillStyle = PLASTIC.fill;
+    parabOutline(ctx);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = PLASTIC.edge; ctx.lineWidth = Math.max(0.25, 1 / k);
+    ctx.stroke();
+
+    ctx.strokeStyle = PLASTIC.print;
+    ctx.lineWidth = Math.max(0.15, 0.8 / k);
+    /* Marken an der Kurve, senkrecht nach innen: ganze cm lang, halbe kurz */
+    ctx.beginPath();
+    for (let v = -H; v <= H; v += 5) {
+      if (!v) continue;
+      const len = v % 10 === 0 ? 3.2 : 2;
+      const p = parabLocal(v), nl = Math.hypot(2 * PARAB.a * v, 1);
+      ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 2 * PARAB.a * v / nl * len, p.y - len / nl);
+    }
+    /* Teilung auf der Achse (je cm) */
+    for (let y = 10; y < D; y += 10) {
+      const half = y % 50 === 0 ? 2.6 : 1.8;
+      ctx.moveTo(-half, -y); ctx.lineTo(half, -y);
+    }
+    ctx.stroke();
+    /* Symmetrieachse und Hilfslinien */
+    ctx.save();
+    ctx.strokeStyle = PLASTIC.soft;
+    ctx.setLineDash([1.2, 1.2]);
+    ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(0, -D + 2); ctx.stroke();
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (const x of [10, 20]) {
+      const y = -PARAB.a * x * x;
+      ctx.moveTo(-x, y); ctx.lineTo(-3, y); ctx.moveTo(3, y); ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    /* Scheitel */
+    ctx.beginPath(); ctx.arc(0, 0, 2.2, Math.PI, TAU); ctx.stroke();
+    if (k >= 1.6) {
+      ctx.fillStyle = PLASTIC.print;
+      const flip = textFlip(g.rot);
+      ctx.font = '3px system-ui, sans-serif';
+      /* x-Werte innen an der Kurve, y-Werte neben der Achse. Bei x = ±1
+         stünden drei Einsen dicht beieinander (x, y und die Achse) – dort
+         genügen Marke und Hilfslinie. */
+      for (const x of [-30, -20, 20, 30]) {
+        const p = parabLocal(x), nl = Math.hypot(2 * PARAB.a * x, 1);
+        const inset = Math.abs(x) === 30 ? 6.5 : 6;
+        uprightText(ctx, String(Math.abs(x / 10)), p.x - 2 * PARAB.a * x / nl * inset, p.y - inset / nl, flip);
+      }
+      ctx.font = '2.4px system-ui, sans-serif';
+      for (let y = 10; y < D; y += 10) uprightText(ctx, String(y / 10), 4.6, -y, flip);
+      ctx.font = 'italic 3.4px system-ui, sans-serif';
+      uprightText(ctx, 'y = x²', 0, -D + 8, flip);
+    }
+    drawRotateHandle(ctx, 0, -PARAB.handle, k);
+  });
+}
 function geoLocalDeg(deg, inset) {
   const phi = deg * DEG, len = geoDegRayLen(deg) - inset;
   return { x: len * Math.cos(phi), y: -len * Math.sin(phi) };
@@ -6262,14 +6937,27 @@ function snapFree(w, ptype, allowCurve) {
 /* ---------------------------------------------------------
    Treffer auf Geräten
    --------------------------------------------------------- */
-function instEdges(kind) { return kind === 'ruler' ? rulerEdges(doc.inst.ruler) : geoEdges(doc.inst.geo); }
-function instContains(kind, w) { return kind === 'ruler' ? rulerContains(doc.inst.ruler, w.x, w.y) : geoContains(doc.inst.geo, w.x, w.y); }
+/* Gerade Kanten – die Parabelschablone hat keine (siehe parabHit). */
+function instEdges(kind) { return kind === 'ruler' ? rulerEdges(doc.inst.ruler) : kind === 'geo' ? geoEdges(doc.inst.geo) : []; }
+function instContains(kind, w) {
+  if (kind === 'ruler') return rulerContains(doc.inst.ruler, w.x, w.y);
+  if (kind === 'parab') return parabContains(doc.inst.parab, w.x, w.y);
+  return geoContains(doc.inst.geo, w.x, w.y);
+}
 function visibleInstTopFirst() {
   return doc.inst.order.filter(k => k !== 'compass' && doc.inst[k].on).reverse();
 }
 function hitEdges(w, ptype) {
   const out = mm(ptype === 'touch' ? 30 : 24), inn = mm(ptype === 'touch' ? 14 : 12);
   for (const kind of visibleInstTopFirst()) {
+    if (kind === 'parab') {
+      /* Gekrümmte Kante: Streifen wie bei den geraden, und nicht über die
+         Enden der Schablone hinaus (bis 0,5 mm Spiel in x, wie t ≤ 1,02 dort). */
+      const ph = parabHit(doc.inst.parab, w.x, w.y);
+      if (ph.over <= 0.5 && ph.s <= out && ph.s >= -inn) return { kind, parab: true, u: ph.u, s: ph.s };
+      if (instContains(kind, w)) return null;
+      continue;
+    }
     const h = edgeHit(instEdges(kind), w.x, w.y, out, inn);
     if (h) return { kind, edge: h.edge, t: h.t, s: h.s };
     /* Liegt der Punkt im oberen Gerät, gilt die Kante eines darunter
@@ -6279,6 +6967,7 @@ function hitEdges(w, ptype) {
   return null;
 }
 function rotHandleWorld(kind) {
+  if (kind === 'parab') return locToWorld(doc.inst.parab, 0, -PARAB.handle);
   return kind === 'ruler'
     ? locToWorld(doc.inst.ruler, RULER.len / 2 - 13, RULER.wid / 2 - 11)
     : locToWorld(doc.inst.geo, 0, -GEO.h + 22);
@@ -6312,7 +7001,7 @@ function hitCompass(w, ptype) {
    --------------------------------------------------------- */
 const ptrs = new Map();
 let G = null;                    // laufende Geste
-const lastTouched = { ruler: 0, geo: 0 };
+const lastTouched = { ruler: 0, geo: 0, parab: 0 };
 
 function penActive() { return S.penOnly === 'on' || (S.penOnly === 'auto' && S.penSeen); }
 function stagePt(e) { return { x: e.clientX - stageRect.left, y: e.clientY - stageRect.top }; }
@@ -6375,7 +7064,7 @@ function startGesture(e, p) {
   }
   if ((tool === 'pencil' || tool === 'marker' || tool === 'point') && !fingerNavOnly) {
     const eh = hitEdges(w, ptype);
-    if (eh) return tool === 'point' ? beginPoint(base, w, eh) : beginEdge(base, eh, w);
+    if (eh) return tool === 'point' ? beginPoint(base, w, eh) : eh.parab ? beginParab(base, eh) : beginEdge(base, eh, w);
   }
 
   const ib = hitInstBody(w, ptype);
@@ -6496,6 +7185,7 @@ function moveGesture(p) {
       break;
     }
     case 'edge': moveEdge(w); break;
+    case 'pedge': moveParab(w); break;
     case 'erase': moveErase(w); break;
     case 'label': moveLabel(w); break;
     case 'tmove': moveText(w); break;
@@ -6519,6 +7209,7 @@ function endGesture(p) {
   switch (g.kind) {
     case 'draw': finishDraw(g); break;
     case 'edge': finishEdge(g); break;
+    case 'pedge': finishParab(g); break;
     case 'erase': finishErase(g); break;
     case 'point': clearTimeout(g.holdTimer); finishPoint(g); break;
     case 'pmove': finishPointMove(g); break;
@@ -6851,6 +7542,48 @@ function finishEdge(g) {
   addObjects([{ type: 'segment', x1: a.x, y1: a.y, x2: b.x, y2: b.y, c: g.style.c, w: g.style.w, al: g.style.al, m: { via: g.inst === 'geo' ? 'geo' : 'ruler' } }]);
 }
 
+/* ---------- Strich an der Parabelschablone (1.0.3) ----------
+   Der Strich folgt der Kurve von u0 bis u1 (u = lokales x in mm) und wird
+   als Freihandstrich gespeichert: Speichern, PDF, QR-Code, Radierer und
+   Rückgängig gehen damit wie bei jedem Strich. Einrasten: an einem Punkt
+   nahe der Kurve, sonst auf ganze Millimeter in x-Richtung der Schablone
+   (also z. B. genau x = 1,5 cm vom Scheitel). */
+function parabSnapU(u, ptype) {
+  if (!S.snap) return { u, pt: null };
+  const inst = doc.inst.parab, lineTol = Math.max(0.6, mm(3)), alongTol = mm(tolPx(ptype));
+  const a = parabPoint(inst, u);
+  let best = null, bestD = alongTol;
+  for (const c of snapData().cands) {
+    /* Vorfilter: Nur Fangpunkte in Reichweite des Stifts kommen in Frage –
+       die Kurvensuche (Newton) für jeden Punkt des Blatts kostete bei vollen
+       Blättern Millisekunden je Stiftbewegung. */
+    if (Math.abs(c.x - a.x) > alongTol + lineTol || Math.abs(c.y - a.y) > alongTol + lineTol) continue;
+    const h = parabHit(inst, c.x, c.y);
+    if (h.over > 1e-6 || Math.abs(h.s) > lineTol) continue;
+    const b = parabPoint(inst, h.u);
+    const d = dist(a.x, a.y, b.x, b.y);
+    if (d <= bestD) { bestD = d; best = { u: h.u, pt: c }; }
+  }
+  if (best) return best;
+  return { u: clamp(Math.round(u), -PARAB.half, PARAB.half), pt: null };
+}
+function beginParab(base, eh) {
+  const sn = parabSnapU(eh.u, base.ptype);
+  G = Object.assign(base, { kind: 'pedge', inst: 'parab', u0: sn.u, u1: sn.u, style: currentStyle(), snapShow: sn.pt, live: null });
+  lastTouched.parab = performance.now();
+}
+function moveParab(w) {
+  const h = parabHit(doc.inst.parab, w.x, w.y);
+  const sn = parabSnapU(h.u, G.ptype);
+  G.u1 = sn.u;
+  G.snapShow = sn.pt;
+  lastTouched.parab = performance.now();
+}
+function finishParab(g) {
+  if (Math.abs(g.u1 - g.u0) < 0.5) return;
+  addObjects([{ type: 'stroke', pts: parabStrokePts(doc.inst.parab, g.u0, g.u1), c: g.style.c, w: g.style.w, al: g.style.al, m: parabMeta(doc.inst.parab) }]);
+}
+
 /* ---------- Radierer ---------- */
 /* Antippen löscht genau ein Objekt (rot markiert, solange der Finger liegt –
    gelöscht wird erst beim Abheben). Wischen schneidet aus Strecken, Bögen und
@@ -6969,7 +7702,15 @@ function pointPos(w, g) {
   /* Am Gerät: auf der Skala einrasten (ganze mm bzw. ganze Grad).
      Die Kante bleibt die vom Aufsetzen, solange man in ihrem Streifen
      bleibt; wer weggleitet, setzt einen freien Punkt. */
-  if (g.eh) {
+  if (g.eh && g.eh.parab) {
+    const ph = parabHit(doc.inst.parab, w.x, w.y);
+    if (ph.over <= 0.5 && ph.s <= mm(40) && ph.s >= -mm(20)) {
+      const sn = parabSnapU(ph.u, g.ptype);
+      if (sn.pt) return { x: sn.pt.x, y: sn.pt.y, kind: sn.pt.kind, id: sn.pt.id };
+      const q = parabPoint(doc.inst.parab, sn.u);
+      return { x: q.x, y: q.y, kind: S.snap ? 'scale' : 'edge' };
+    }
+  } else if (g.eh) {
     const e = g.eh.edge;
     const t = projParam(w.x, w.y, e.ax, e.ay, e.bx, e.by);
     const s = (w.x - e.ax) * e.nx + (w.y - e.ay) * e.ny;
@@ -7029,9 +7770,18 @@ function snapInstPosition(kind, ptype) {
   const inst = doc.inst[kind];
   const tol = mm(tolPx(ptype) * 0.8);
   const cands = snapData().cands;
-  if (kind === 'geo') {
+  if (kind === 'geo' || kind === 'parab') {
     const hit = findSnap(inst.x, inst.y, cands, tol);
     if (hit) { inst.x = hit.x; inst.y = hit.y; G.snapShow = hit; return; }
+    /* Parabel: nur der Scheitel rastet – auf Punkte und, auf Karopapier,
+       auf die Kreuzungen der Kästchen (dort liegen die Scheitel im Heft). */
+    if (kind === 'parab') {
+      if (S.paper === 'grid') {
+        const gx = Math.round(inst.x / 5) * 5, gy = Math.round(inst.y / 5) * 5;
+        if (dist(inst.x, inst.y, gx, gy) <= tol) { inst.x = gx; inst.y = gy; G.snapShow = { x: gx, y: gy, kind: 'grid' }; }
+      }
+      return;
+    }
   }
   const edges = instEdges(kind).filter(e => e.id === 'top' || e.id === 'hyp' || e.id === 'bottom');
   for (const e of edges) {
@@ -7555,11 +8305,12 @@ async function renameCurrentSheet() { if (doc) await renameSheet(doc); }
 
 async function duplicateSheet(d) {
   await saveNow();
-  if (!canAddSheet(await dbCount())) return showPaywall('sheets');
+  if (!canAddSheet(await countSheets())) return showPaywall('sheets');
   const src = (doc && d.id === doc.id) ? doc : d;
   const copy = sanitizeDoc(clone(src), uid(), Date.now());
   copy.name = t('copyOf', { name: sheetName(src) }).slice(0, LIMITS.name);
   copy.src = null;   /* sonst fände erneutes Scannen zwei Blätter */
+  copy.exDemo = false;   /* die Kopie bleibt, zählt also normal */
   copy.thumb = src.thumb || null;
   await dbPut(copy);
 }
@@ -7762,7 +8513,7 @@ async function onImportFile(ev) {
   let d;
   try { d = sanitizeDoc(raw, uid(), Date.now()); }
   catch (e) { notify(e.message === 'version' ? t('msgImportNewer') : t('msgImportInvalid'), true); return; }
-  if (!canAddSheet(await dbCount())) return showPaywall('sheets');
+  if (!canAddSheet(await countSheets())) return showPaywall('sheets');
   if (!d.name) d.name = file.name.replace(/\.(zirkelwerk|json)$/i, '').slice(0, LIMITS.name);
   if (!d.folder) d.folder = sheetFolder;   /* landet im gerade gewählten Ordner */
   d.thumb = makeThumb(d);
@@ -7838,6 +8589,7 @@ function toggleInstrument(kind) {
     const c = viewCenter(), vw = mm(stageW), vh = mm(stageH);
     if (kind === 'ruler') { inst.x = c.x; inst.y = c.y + Math.min(45, vh * 0.3); inst.rot = 0; }
     else if (kind === 'geo') { inst.x = c.x + Math.min(30, vw * 0.12); inst.y = c.y + Math.min(30, vh * 0.2); inst.rot = 0; }
+    else if (kind === 'parab') { inst.x = c.x - Math.min(25, vw * 0.1); inst.y = c.y + Math.min(40, vh * 0.3); inst.rot = 0; }
     else { inst.nx = c.x - Math.min(70, vw * 0.3); inst.ny = c.y - Math.min(10, vh * 0.05); inst.ang = 0; inst.pid = null; }
     bringToFront(kind);
     if (kind !== 'compass') lastTouched[kind] = performance.now();
@@ -7929,6 +8681,7 @@ function renderChipsStatic() {
     chipEls.compass = makeChip('chipCompass');
     chipEls.ruler = makeChip('chipRuler');
     chipEls.geo = makeChip('chipGeo');
+    chipEls.parab = makeChip('chipParab');
     chipEls.live = makeChip('chipLive', 'live');
   }
   if (!doc) return;
@@ -7941,7 +8694,7 @@ function renderChipsStatic() {
     chipButton('icon:circle', compassFullCircle, t('ariaFullCircle'))
   );
   cc.dataset.r = String(c.r);
-  for (const kind of ['ruler', 'geo']) {
+  for (const kind of INST_FLAT) {
     const el = chipEls[kind];
     el.textContent = '';
     el.append(chipButton(fmtDeg(displayAngle(kind), lang), () => enterAngle(kind), t('ariaAngle')));
@@ -7975,7 +8728,7 @@ function placeChip(el, sx, sy) {
 }
 function updateChips() {
   if (!doc || !chipEls.compass) return;
-  if (PB.on) { for (const k of ['compass', 'ruler', 'geo', 'live']) chipEls[k].hidden = true; return; }
+  if (PB.on) { for (const k of ['compass', 'ruler', 'geo', 'parab', 'live']) chipEls[k].hidden = true; return; }
   const c = doc.inst.compass;
   const busy = !!G;
   /* Zirkel */
@@ -7995,18 +8748,20 @@ function updateChips() {
   } else cc.hidden = true;
   /* Lineal und Geodreieck: nur kurz nach dem Anfassen */
   const now = performance.now();
-  for (const kind of ['ruler', 'geo']) {
+  for (const kind of INST_FLAT) {
     const el = chipEls[kind], inst = doc.inst[kind];
     const recent = now - lastTouched[kind] < 2500 || (G && G.inst === kind);
     if (inst.on && recent) {
       if (el.dataset.a !== String(inst.rot)) renderChipsStatic();
-      const anchor = kind === 'ruler' ? locToWorld(inst, RULER.len / 4, RULER.wid / 2 + 8) : locToWorld(inst, 0, -GEO.h - 8);
+      /* Parabel: unter dem Scheitel, auf der Papierseite */
+      const anchor = kind === 'ruler' ? locToWorld(inst, RULER.len / 4, RULER.wid / 2 + 8)
+        : kind === 'parab' ? locToWorld(inst, 0, 12) : locToWorld(inst, 0, -GEO.h - 8);
       const s = w2s(anchor.x, anchor.y);
       el.hidden = false;
       placeChip(el, s.x, s.y);
     } else el.hidden = true;
   }
-  if ((lastTouched.ruler && now - lastTouched.ruler < 2600) || (lastTouched.geo && now - lastTouched.geo < 2600)) {
+  if (INST_FLAT.some(k => lastTouched[k] && now - lastTouched[k] < 2600)) {
     clearTimeout(updateChips.timer);
     updateChips.timer = setTimeout(() => requestRender(false), 300);
   }
@@ -8468,7 +9223,7 @@ function rateMaybe() {
    Wiedergabe lässt sich das Blatt nur verschieben und zoomen. */
 const PB = {
   on: false, steps: [], cur: 0, anim: null, playing: false, speed: 1,
-  inst: { ruler: null, geo: null, compass: null }, prevView: null, timer: null
+  inst: { ruler: null, geo: null, parab: null, compass: null }, prevView: null, timer: null
 };
 let pbToken = 0;
 let stepsCache = null;
@@ -8545,7 +9300,7 @@ function pbEnter() {
   closeStylePop();
   const c = viewCenter();
   PB.prevView = { cx: c.x, cy: c.y, zoom: view.zoom };
-  Object.assign(PB, { on: true, steps, cur: 0, anim: null, playing: false, won: false, inst: { ruler: null, geo: null, compass: null } });
+  Object.assign(PB, { on: true, steps, cur: 0, anim: null, playing: false, won: false, inst: { ruler: null, geo: null, parab: null, compass: null } });
   fitForPlayback();
   requestRender(true);
   renderProto();
@@ -8618,7 +9373,7 @@ function pbExit() {
   renderProto();
   requestRender(true);
 }
-function pbResetInst() { PB.inst = { ruler: null, geo: null, compass: null }; PB.mark = null; }
+function pbResetInst() { PB.inst = { ruler: null, geo: null, parab: null, compass: null }; PB.mark = null; }
 function pbAfterJump() { pbResetInst(); requestRender(true); renderProto(); }
 
 function pbNext() {
@@ -8820,6 +9575,9 @@ function pbLoop(token) {
 const easeIO = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 function pbPhases(o) {
   const setPartial = p => { if (PB.anim) PB.anim.partial = { o, p }; };
+  /* Ausgangsfigur: ist gegeben, wird nicht konstruiert – sofort da, ohne Gerät
+     (ein Koordinatensystem hätte sonst für jeden Teilstrich das Lineal bewegt). */
+  if (o.m && o.m.giv) return [{ dur: 1, apply: setPartial }];
   if (o.type === 'segment' && o.m && o.m.angle) {
     const steps = pbAnglePhases(o);
     if (steps) return steps;
@@ -8836,6 +9594,14 @@ function pbPhases(o) {
     return [
       pbMovePhase('compass', { nx: o.cx, ny: o.cy, r: o.r, ang: o.a0 }, 650),
       { dur: 450 + 1200 * Math.abs(o.sweep) / TAU, apply: p => { setPartial(p); if (PB.inst.compass) PB.inst.compass.ang = o.a0 + o.sweep * p; } }
+    ];
+  }
+  if (o.type === 'stroke' && o.m && o.m.via === 'parab') {
+    let len = 0;
+    for (let i = 0; i + 3 < o.pts.length; i += 2) len += dist(o.pts[i], o.pts[i + 1], o.pts[i + 2], o.pts[i + 3]);
+    return [
+      pbMovePhase('parab', parabInstOf(o.m), 600),
+      { dur: clamp(300 + len * 8, 400, 1600), apply: setPartial }
     ];
   }
   if (o.type === 'stroke') return [{ dur: 600, apply: setPartial }];
@@ -8874,7 +9640,7 @@ function pbMovePhase(kind, target, dur) {
     apply(p) {
       if (!this.inited) {
         this.inited = true;
-        for (const k of ['ruler', 'geo', 'compass']) if (k !== kind) PB.inst[k] = null;
+        for (const k of ['ruler', 'geo', 'parab', 'compass']) if (k !== kind) PB.inst[k] = null;
         this.from = PB.inst[kind] ? Object.assign({}, PB.inst[kind]) : null;
       }
       const e = easeIO(p);
@@ -8917,9 +9683,17 @@ function drawPlayback(ctx, k) {
   /* Strecken entstehen genau an der Gerätekante. Unter dem Gerät gezeichnet,
      verschwänden sie in dessen Randlinie – also darüber, wie der sichtbare
      Bleistiftstrich am echten Lineal. */
+  const isParab = o => o.type === 'stroke' && o.m && o.m.via === 'parab';
+  const partialStroke = (o, p) => {
+    const n = Math.max(2, Math.ceil(o.pts.length / 2 * p));
+    drawObject(ctx, Object.assign({}, o, { pts: o.pts.slice(0, n * 2) }), k, minW, false);
+  };
   const drawSeg = () => {
-    if (!a || !a.partial || a.partial.o.type !== 'segment') return;
+    if (!a || !a.partial) return;
     const { o, p } = a.partial;
+    /* Parabel wie Strecke: an der Kante, also über der Schablone sichtbar */
+    if (isParab(o)) { if (p > 0) partialStroke(o, p); return; }
+    if (o.type !== 'segment') return;
     drawObject(ctx, Object.assign({}, o, { x2: o.x1 + (o.x2 - o.x1) * p, y2: o.y1 + (o.y2 - o.y1) * p }), k, minW, false);
   };
   if (a && a.partial) {
@@ -8929,18 +9703,17 @@ function drawPlayback(ctx, k) {
     } else if (o.type === 'arc') {
       if (p > 0) drawObject(ctx, Object.assign({}, o, { sweep: o.sweep * p }), k, minW, false);
     } else if (o.type === 'stroke') {
-      const n = Math.max(2, Math.ceil(o.pts.length / 2 * p));
-      drawObject(ctx, Object.assign({}, o, { pts: o.pts.slice(0, n * 2) }), k, minW, false);
+      if (!isParab(o)) partialStroke(o, p);
     } else {
       drawObject(ctx, Object.assign({}, o, { al: Math.max(0.05, p) }), k, minW, false);
     }
   }
-  for (const kind of ['ruler', 'geo']) {
+  for (const kind of INST_FLAT) {
     const ins = PB.inst[kind];
     if (!ins) continue;
     ctx.save();
     ctx.globalAlpha = ins.alpha == null ? 1 : ins.alpha;
-    if (kind === 'ruler') drawRuler(ctx, ins, k); else drawGeo(ctx, ins, k);
+    if (kind === 'ruler') drawRuler(ctx, ins, k); else if (kind === 'parab') drawParab(ctx, ins, k); else drawGeo(ctx, ins, k);
     ctx.restore();
   }
   if (PB.inst.compass) {
@@ -9127,10 +9900,11 @@ function buildPdf(src, o) {
 /* Eingaben bleiben als Text gespeichert, so wie getippt (mit Komma oder
    Punkt); gerechnet wird erst in labRead() – in mm und Grad. */
 const LAB_DEFAULTS = { sss: { c: '6', b: '5', a: '4' }, sws: { c: '6', b: '4,5', alpha: '50' }, wsw: { c: '6', alpha: '50', beta: '60' }, ssw: { c: '5', a: '6', alpha: '50' } };
-const labState = { kind: 'sws', values: clone(LAB_DEFAULTS), mode: 'tri', geoKind: 'msk', geoGiven: {} };
+const labState = { kind: 'sws', values: clone(LAB_DEFAULTS), mode: 'tri', geoKind: 'msk', geoGiven: {}, exGroup: 'geo', exKind: { geo: 'xlen', compass: 'xcirc', parab: 'xnorm' }, exGiven: {} };
 /* Aktuelle Aufgabe aus dem Labor oder null (ungültige Eingabe) */
 function labCurrent() {
   if (labState.mode === 'geo') return { kind: labState.geoKind, given: labGeoGiven(labState.geoKind) };
+  if (labState.mode === 'ex') { const k = labState.exKind[labState.exGroup]; return { kind: k, given: labExGiven(k) }; }
   const g = labRead();
   return g ? { kind: labState.kind, given: g } : null;
 }
@@ -9138,7 +9912,19 @@ function labGeoGiven(kind) {
   if (!labState.geoGiven[kind]) labState.geoGiven[kind] = GEO_TASKS[kind].random(Math.random);
   return labState.geoGiven[kind];
 }
-function labSetMode(m) { if (m === 'tri' || m === 'geo' || m === 'body') { labState.mode = m; labRender(); } }
+function labExGiven(kind) {
+  if (!labState.exGiven[kind]) labState.exGiven[kind] = GEO_TASKS[kind].random(Math.random);
+  return labState.exGiven[kind];
+}
+/* Übungen sind frei; die übrigen Bereiche gehören zur Vollversion. */
+function labSetMode(m) {
+  if (m !== 'tri' && m !== 'geo' && m !== 'body' && m !== 'ex') return;
+  if (m !== 'ex' && !canUseLab()) { showPaywall('lab'); return; }
+  labState.mode = m; labRender();
+}
+function labSelectExGroup(g) { if (EX_GROUPS[g]) { labState.exGroup = g; labRender(); } }
+function labSelectEx(kind) { const g = exGroupOf(kind); if (g) { labState.exGroup = g; labState.exKind[g] = kind; labRender(); } }
+function labExNew() { const k = labState.exKind[labState.exGroup]; labState.exGiven[k] = GEO_TASKS[k].random(Math.random); labRender(); }
 function labSelectGeo(kind) { if (GEO_KINDS.includes(kind)) { labState.geoKind = kind; labRender(); } }
 function labGeoNew() { labState.geoGiven[labState.geoKind] = GEO_TASKS[labState.geoKind].random(Math.random); labRender(); }
 /* ---------- Körper und Netze (im Labor) ---------- */
@@ -9505,7 +10291,7 @@ async function bodyToSheet(mode) {
   if (!g) return null;
   bodyStop();
   await saveNow();
-  if (!canAddSheet(await dbCount())) { showPaywall('sheets'); return null; }
+  if (!canAddSheet(await countSheets())) { showPaywall('sheets'); return null; }
   const objs = bodySheetObjects(kind, g, mode, bodyVariant());
   if (mode === 'net') {
     /* Hinweis nicht breiter als das Netz – sonst wird das PDF unnötig
@@ -9544,16 +10330,34 @@ function labRenderGeo() {
   for (const k of GEO_KINDS) { const b = document.getElementById('labGeo_' + k); b.textContent = t('geo_' + k); sel('labGeo_' + k, k === labState.geoKind); }
   const task = labCurrent();
   document.getElementById('labGeoTask').textContent = taskText(task);
-  /* Vorschau der Ausgangsfigur */
-  const cv = document.getElementById('labPreview'), r = Math.min(window.devicePixelRatio || 1, 3);
+  labDrawPreview('labPreview', geoStart(task.kind, task.given));
+}
+function labRenderEx() {
+  const grp = labState.exGroup, box = document.getElementById('labExKinds');
+  for (const g of Object.keys(EX_GROUPS)) sel('labExG_' + g, g === grp);
+  document.getElementById('labExGuide').textContent = t('guide_' + grp);
+  box.textContent = '';
+  for (const k of EX_GROUPS[grp]) {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.id = 'labEx_' + k; b.textContent = t('ex_' + k); b.onclick = () => labSelectEx(k);
+    box.appendChild(b);
+    sel('labEx_' + k, k === labState.exKind[grp]);
+  }
+  const task = labCurrent();
+  document.getElementById('labExTask').textContent = taskText(task);
+  labDrawPreview('labExPreview', geoStart(task.kind, task.given));
+}
+/* Vorschau der Ausgangsfigur in einer Leinwand des Labors */
+function labDrawPreview(id, objs) {
+  const cv = document.getElementById(id), r = Math.min(window.devicePixelRatio || 1, 3);
   const W = Math.round((cv.clientWidth || 360) * r), H = Math.round(W * 2 / 3);
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-  const objs = geoStart(task.kind, task.given), b0 = boundsOf(objs);
+  const b0 = boundsOf(objs);
   /* Rand für die Punktnamen, die neben den Punkten stehen */
   const b = { x0: b0.x0 - 7, y0: b0.y0 - 7, x1: b0.x1 + 7, y1: b0.y1 + 7 };
-  const k = Math.min((W - 24 * r) / Math.max(b.x1 - b.x0, 20), (H - 24 * r) / Math.max(b.y1 - b.y0, 20));
+  const k = Math.min((W - 24 * r) / Math.max(b.x1 - b.x0, 60), (H - 24 * r) / Math.max(b.y1 - b.y0, 40));
   c.setTransform(k, 0, 0, k, W / 2 - (b.x0 + b.x1) / 2 * k, H / 2 - (b.y0 + b.y1) / 2 * k);
   drawObjects(c, objs, k / r, null);
 }
@@ -9565,22 +10369,30 @@ function listJoin(items) {
 
 function openLab() {
   if (PB.on) pbExit();
-  if (!canUseLab()) return showPaywall('lab');
+  /* Ohne Vollversion öffnet das Labor bei den (freien) Übungen. */
+  if (!canUseLab()) labState.mode = 'ex';
   closeStylePop();
   labRender();
   openPanel('labPanel');
 }
 function labSelectKind(kind) { if (LAB_KINDS.includes(kind)) { labState.kind = kind; labRender(); } }
 function labRender() {
-  const geo = labState.mode === 'geo', body = labState.mode === 'body';
-  sel('labMode_tri', !geo && !body); sel('labMode_geo', geo); sel('labMode_body', body);
-  document.getElementById('labTri').hidden = geo || body;
+  const geo = labState.mode === 'geo', body = labState.mode === 'body', ex = labState.mode === 'ex';
+  sel('labMode_tri', !geo && !body && !ex); sel('labMode_geo', geo); sel('labMode_body', body); sel('labMode_ex', ex);
+  for (const m of ['tri', 'geo', 'body']) document.getElementById('labMode_' + m).classList.toggle('locked', !canUseLab());
+  document.getElementById('labTri').hidden = geo || body || ex;
+  document.getElementById('labEx').hidden = !ex;
   document.getElementById('labGeo').hidden = !geo;
   document.getElementById('labBody').hidden = !body;
   document.getElementById('labActions').hidden = body;
   document.getElementById('labBodyActions').hidden = !body;
   if (body) { bodyRenderPanel(); return; }
   bodyStop();
+  if (ex) {
+    labRenderEx();
+    for (const id of ['btnLabDemo', 'btnLabSelf', 'btnLabQr']) document.getElementById(id).disabled = false;
+    return;
+  }
   if (geo) {
     labRenderGeo();
     for (const id of ['btnLabDemo', 'btnLabSelf', 'btnLabQr']) document.getElementById(id).disabled = false;
@@ -9649,9 +10461,10 @@ async function createLabSheet(kind, g, mode, opts) {
   opts = opts || {};
   await saveNow();
   /* Aufgaben aus QR-Codes zählen nicht zur Grenze der kostenlosen Fassung. */
-  if (!opts.force && !canAddSheet(await dbCount())) { showPaywall('sheets'); return null; }
+  /* Übungsblätter auch nicht – die Übungen sind kostenlos. */
+  if (!opts.force && !isExKind(kind) && !canAddSheet(await countSheets())) { showPaywall('sheets'); return null; }
   const T = i18n[lang];
-  if (GEO_KINDS.includes(kind)) return createGeoSheet(kind, g, mode, opts);
+  if (FIX_KINDS.includes(kind)) return createGeoSheet(kind, g, mode, opts);
   const con = labConstruction(kind, g);
   const xs = [0, g.c].concat(con.sols.map(sl => sl.C.x));
   const minX = Math.min(...xs);
@@ -9682,12 +10495,25 @@ async function createLabSheet(kind, g, mode, opts) {
 async function createGeoSheet(kind, g, mode, opts) {
   let objs = geoStart(kind, g);
   if (mode !== 'task') objs = objs.concat(geoSolution(kind, g));
-  const key = mode === 'task' ? 'geo_sheetTask' : mode === 'solution' ? 'geo_sheetSolution' : 'geo_sheetDemo';
-  const d = newDoc(uid(), t(key, { name: t('geo_' + kind) }).slice(0, LIMITS.name), Date.now());
+  const ex = isExKind(kind);
+  const key = mode === 'task' ? (ex ? 'ex_sheetTask' : 'geo_sheetTask') : mode === 'solution' ? 'geo_sheetSolution' : 'geo_sheetDemo';
+  const d = newDoc(uid(), t(key, { name: taskTitle(kind) }).slice(0, LIMITS.name), Date.now());
   d.objects = objs.map((o, i) => Object.assign({ id: 'o' + (i + 1) }, o));
   d.seq = d.objects.length + 1;
   if (mode === 'task') d.task = { kind, given: Object.assign({}, g) };
   if (opts.src) d.src = opts.src;
+  if (ex && mode !== 'task') {
+    /* Vorführung/Lösung einer Übung ersetzt die vorige – so sammeln sich keine
+       Blätter an, und die Grenze der kostenlosen Fassung bleibt fair. */
+    d.exDemo = true;
+    for (const old of await dbAll()) {
+      if (!old.exDemo) continue;
+      /* Offenes Blatt erst loslassen (wie beim Löschen), sonst legte ein
+         Speichern aus dem Hintergrund es gleich wieder an. */
+      if (doc && doc.id === old.id) { if (PB.on) { pbStop(); PB.on = false; PB.playing = false; } clearTimeout(saveTimer); saveTimer = null; contentDirty = false; doc = null; await saveQueue; }
+      await dbDel(old.id);
+    }
+  }
   const b = boundsOf(geoStart(kind, g).concat(geoSolution(kind, g)));
   d.view = { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, zoom: startZoom() };
   d.thumb = makeThumb(d);
@@ -9698,7 +10524,22 @@ async function createGeoSheet(kind, g, mode, opts) {
 /* Abstand in mm, z. B. „2 mm" bzw. „1,5 mm" */
 function fmtMm(v) { return fmtNum(Math.round(v * 10) / 10, Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1, lang) + ' mm'; }
 /* Aufgabensatz für Leiste, QR-Code und PDF */
+function taskTitle(kind) { return t((isExKind(kind) ? 'ex_' : 'geo_') + kind); }
+/* Werte einer Übung für Texte: cm, Grad, Koordinate (cm ohne Einheit), Gleichung */
+function exFmt(v, u) {
+  if (u === 'cm') return fmtCm(v, lang);
+  if (u === 'deg') return fmtDeg(v, lang);
+  if (u === 'coord') return fmtNum(v / 10, v % 10 ? 1 : 0, lang).replace('-', '\u2212');
+  if (u === 'mm') return fmtMm(v);
+  return String(v);
+}
+function exParams(task) {
+  const out = {}, ps = GEO_TASKS[task.kind].params(task.given);
+  for (const k of Object.keys(ps)) out[k] = exFmt(ps[k][1], ps[k][0]);
+  return out;
+}
 function taskText(task) {
+  if (isExKind(task.kind)) return t('task_' + task.kind, exParams(task));
   if (GEO_KINDS.includes(task.kind)) return t('task_' + task.kind, { a: fmtCm(task.given.a || 0, lang) });
   return t('lab_task', { given: labGivenText(task.kind, task.given, lang, i18n[lang]) });
 }
@@ -9730,8 +10571,11 @@ async function labSelf() {
   closePanel('labPanel');
   const d = await createLabSheet(task.kind, task.given, 'task');
   if (!d) return;
-  selectTool('pencil');
-  notify(t('lab_selfHint'));
+  /* Übung: das passende Gerät liegt gleich bereit */
+  const grp = exGroupOf(task.kind);
+  selectTool(task.kind === 'xpoint' ? 'point' : 'pencil');
+  if (grp && !doc.inst[grp].on) toggleInstrument(grp);
+  notify(t(grp ? 'ex_selfHint' : 'lab_selfHint'));
 }
 
 /* ---------- Aufgaben per QR-Code ---------- */
@@ -9756,6 +10600,7 @@ function sheetQrLinks(src, objects) {
   return [linkForSheet(d), linkForSheet(d, true)];
 }
 function labQr() {
+  if (!canCreateQr()) return showPaywall('qr');
   const task = labCurrent();
   if (task) showQr(linkForTask(task), taskText(task));
 }
@@ -10027,7 +10872,7 @@ function resLabel(c) { const k = 'res_' + c; return t(k) === k ? t('res_other') 
 /* Abgabe ansehen: als eigenes Blatt (Ausgangsfigur + Zeichnung), mit Aufgabe zum Nachprüfen */
 async function openResultSheet(r) {
   await saveNow();
-  const objs = (GEO_KINDS.includes(r.task.kind) ? geoStart(r.task.kind, r.task.given) : []).concat(decodeObjs(r.o));
+  const objs = (FIX_KINDS.includes(r.task.kind) ? geoStart(r.task.kind, r.task.given) : []).concat(decodeObjs(r.o));
   let d;
   try { d = sanitizeDoc({ format: DOC_FORMAT, v: DOC_VERSION, name: t('resSheet', { name: r.name || t('resNoName') }), task: r.task, objects: objs }, uid(), Date.now()); }
   catch (e) { notify(t('msgQrInvalid'), true); return; }
@@ -10041,18 +10886,35 @@ async function openResultSheet(r) {
 
 /* Ankommende Links. Cordova ruft window.handleOpenURL auf – auf iOS von sich
    aus, auf Android über cordova-plugin-customurlscheme. Kommt der Link beim
-   Kaltstart vor dem Ende von init(), wird er gemerkt. */
-let pendingLink = null, appStarted = false;
+   Kaltstart vor dem Ende von init(), wartet er in der Schlange.
+   Warteschlange (1.0.3): Links werden nacheinander verarbeitet. Vorher
+   überschrieb ein zweiter Link den ersten (der ging verloren), und derselbe
+   Link zweimal kurz hintereinander (zweimal „In Zirkelwerk öffnen“ getippt)
+   legte zwei gleiche Blätter an, weil beide Läufe gleichzeitig nach dem
+   schon vorhandenen Blatt suchten. Nacheinander findet der zweite Lauf das
+   Blatt des ersten und öffnet es nur („schon geöffnet“). Bewusst ohne
+   Zeitsperre: Eine Lehrkraft scannt eine Rückmeldung absichtlich ein zweites
+   Mal und bekommt dann die Rückfrage „ersetzen oder beide behalten“. */
+const LINK_QUEUE_MAX = 20;
+const linkQueue = [];
+let linkBusy = false, appStarted = false;
 window.handleOpenURL = url => {
-  pendingLink = String(url || '');
-  if (appStarted) setTimeout(processPendingLink, 0);
+  if (linkQueue.length >= LINK_QUEUE_MAX) return;
+  linkQueue.push(String(url || ''));
+  if (appStarted) setTimeout(drainLinks, 0);
 };
-async function processPendingLink() {
-  try { await openLinkNow(); }
-  catch (e) { console.error('Link:', e); notify(t('msgQrInvalid'), true); }
+async function drainLinks() {
+  if (linkBusy) return;
+  linkBusy = true;
+  try {
+    while (linkQueue.length) {
+      const raw = linkQueue.shift();
+      try { await openLinkNow(raw); }
+      catch (e) { console.error('Link:', e); notify(t('msgQrInvalid'), true); }
+    }
+  } finally { linkBusy = false; }
 }
-async function openLinkNow() {
-  const url = pendingLink; pendingLink = null;
+async function openLinkNow(url) {
   if (!url) return;
   const r = parseLink(url);
   if (!r.ok) { notify(t(r.err === 'newer' ? 'msgQrNewer' : 'msgQrInvalid'), true); return; }
@@ -10119,12 +10981,13 @@ function updateTaskBar() {
 async function checkCurrentTask() {
   if (!doc || !doc.task || PB.on) return;
   const res = checkTask(doc.task, doc.objects);
+  const base = taskBase(doc.task.kind);
   let title;
   const lines = [];
   if (res.impossible) { title = t('chk_impTitle'); lines.push(t('lab_none_' + res.impossible)); }
   else if (res.ok) {
     title = '✓ ' + t('chk_okTitle');
-    lines.push(t(GEO_KINDS.includes(doc.task.kind) ? 'chk_okGeo' : 'chk_ok'));
+    lines.push(t(FIX_KINDS.includes(doc.task.kind) ? 'chk_okGeo' : 'chk_ok'));
     if (res.second) lines.push(t('chk_second'));
     for (const n of res.notes || []) lines.push(t('note_' + n));
   }
@@ -10142,8 +11005,14 @@ async function checkCurrentTask() {
         })));
       }
       else if (is.k === 'sides') lines.push(t('chk_sides', { list: listJoin(is.list) }));
-      else if (is.k === 'g_angle') lines.push(t('chk_g_angle_' + (doc.task.kind === 'par' ? 'par' : doc.task.kind === 'wh' ? 'wh' : 'perp'), { dev: fmtDeg(is.dev, lang) }));
-      else if (is.k === 'g_none') lines.push(t('chk_g_none_' + doc.task.kind));
+      else if (is.k === 'g_angle') lines.push(t('chk_g_angle_' + (base === 'par' ? 'par' : base === 'wh' ? 'wh' : 'perp'), { dev: fmtDeg(is.dev, lang) }));
+      else if (is.k === 'g_none') lines.push(t('chk_g_none_' + base));
+      else if (is.k.startsWith('ex_')) {
+        const u = is.u || 'cm';
+        lines.push(t('chk_' + is.k, { got: is.got != null ? exFmt(is.got, u) : '', want: is.want != null ? exFmt(is.want, u) : '',
+          d: is.d != null ? fmtMm(is.d) : '', dev: is.dev != null ? fmtDeg(is.dev, lang) : '', n: is.n != null ? String(is.n) : '' }));
+        if (is.why) lines.push('→ ' + t('why_' + is.why, { want: is.want != null ? exFmt(is.want, u) : '', sup: exFmt(180 - (is.want || 0), 'deg') }));
+      }
       else if (is.k.startsWith('g_')) lines.push(t('chk_' + is.k, { d: is.d != null ? fmtMm(is.d) : '', got: is.got != null ? fmtCm(is.got, lang) : '', want: is.want != null ? fmtCm(is.want, lang) : '' }));
       if (is.k.startsWith('g_') && is.why) lines.push('→ ' + t('why_' + is.why));
     }
@@ -10191,7 +11060,7 @@ async function taskHint() {
       if (a === 'sol') showTaskSolution();
       return;
     }
-    const msg = lv === 1 ? t(LAB_HINT_KEYS[doc.task.kind])
+    const msg = lv === 1 ? t(LAB_HINT_KEYS[doc.task.kind] || 'hint_' + doc.task.kind)
       : pr.next < 0 ? t('hint_done') : t('hint_next', { step: pr.steps[pr.next].text });
     const more = lv === 2 && pr.next < 0 ? null : { label: t(lv === 2 ? 'hint_show' : 'hint_more'), value: 'more' };
     const a = await openDialog({ title: t('hint_title', { n: lv }), message: msg,
@@ -10355,7 +11224,7 @@ async function init() {
     for (const c of cands) { try { d = prepareLoaded(c); break; } catch (e) { console.error('Blatt nicht lesbar:', c.id, e); } }
   } catch (e) { console.error('Blätter nicht lesbar:', e); d = null; }
   /* Kaltstart über einen Aufgaben-Link ohne eigene Blätter: kein leeres „Blatt 1" vorweg */
-  if (!d && pendingLink) { appStarted = true; await processPendingLink(); d = doc; }
+  if (!d && linkQueue.length) { appStarted = true; await drainLinks(); d = doc; }
   if (!d) d = await createSheet(t('defaultSheetName', { n: 1 }));
   if (d !== doc) await loadDoc(d);
 
@@ -10363,7 +11232,7 @@ async function init() {
   else maybeCalibHint();
   registerServiceWorker();
   appStarted = true;
-  if (pendingLink) await processPendingLink();
+  if (linkQueue.length) await drainLinks();
 
   /* Für den Ablauftest. Verändert nichts, liest nur. */
   window.__zw = { get doc() { return doc; }, view, sc, w2s, s2w, get G() { return G; }, get PB() { return PB; }, steps: () => currentSteps(), hist, S, saveNow, ready: true };
