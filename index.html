@@ -446,7 +446,10 @@ body.present #pbPillStatus { font-size: 18px; }
 #labExGroups .btn svg { width: 22px; height: 22px; }
 .ex-guide { line-height: 1.45; margin: 12px 0 4px; }
 .lab-mode .btn.locked { opacity: .6; }
-.lab-mode .btn.locked::after { content: " 🔒"; font-size: 12px; }
+/* Schloss an Funktionen der Vollversion (1.0.4): Knöpfe, Menüeinträge, Kopfleiste */
+.btn.locked::after { content: " 🔒"; font-size: 12px; }
+.tb.locked { position: relative; }
+.tb.locked::after { content: "🔒"; position: absolute; right: 1px; bottom: 3px; font-size: 10px; line-height: 1; pointer-events: none; }
 #labExPreview, #labPreview { display: block; width: 100%; max-width: 520px; aspect-ratio: 3 / 2; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
 .lab-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 36px; align-items: center; gap: 10px; }
 .lab-row input { min-width: 0; }
@@ -1046,6 +1049,7 @@ const i18n = {
     msgBackupDone: 'Gesichert – Blätter: {n}.', restoreTitle: 'Sicherung wiederherstellen',
     restoreMsg: 'Neu dazu – Blätter: {n}, Abgaben: {r}.\nSchon vorhanden: {same}. Als Kopie, weil hier verändert: {copy}.\nVorhandenes wird nicht überschrieben.',
     restoreBad: 'Beschädigt und übersprungen: {n}.', btnRestoreGo: 'Wiederherstellen',
+    restoreLimit: 'Nur mit der Vollversion – Blätter: {k}. Die kostenlose Fassung speichert {n} Blätter. Schon gekauft? Dann zuerst in den Einstellungen „Käufe wiederherstellen“ und die Sicherung danach noch einmal öffnen.',
     restoredCopy: '{name} (Sicherung)', msgBackupRestored: 'Wiederhergestellt – Blätter: {n}, Abgaben: {r}.',
     msgRestoreNothing: 'Alles aus der Sicherung ist schon da (Blätter: {n}).',
     folderAll: 'Alle', btnToFolder: 'In Ordner …', btnNewFolder: 'Neuer Ordner', btnNoFolder: 'Aus dem Ordner nehmen',
@@ -1111,6 +1115,9 @@ const i18n = {
 
     paywallTitle: 'Vollversion',
     paywall_sheets: 'In der kostenlosen Fassung kannst du {n} Blätter speichern. Mit der Vollversion sind es beliebig viele.',
+    keepHintTitle: 'Blätter aufheben?',
+    keepHintMsg: 'Die kostenlose Fassung speichert {n} Blätter. Mit der Vollversion bleiben beliebig viele Konstruktionen erhalten – dazu PDF-Export, Präsentieren am Beamer, Aufgaben per QR-Code und das Labor.',
+    paywall_taskRemove: 'Übungsblätter zählen nicht zu den {n} freien Blättern – ohne die Aufgabe wäre es ein normales Blatt, und die {n} sind schon belegt. Mit der Vollversion sind es beliebig viele.',
 
     msgRadiusZero: 'Zieh den Zirkel zuerst auf.',
     msgRadiusInvalid: 'Bitte einen Radius zwischen 0 und {max} cm eingeben.',
@@ -1468,6 +1475,7 @@ const i18n = {
     msgBackupDone: 'Backed up – sheets: {n}.', restoreTitle: 'Restore a backup',
     restoreMsg: 'To be added – sheets: {n}, submissions: {r}.\nAlready here: {same}. Added as a copy because changed here: {copy}.\nNothing is overwritten.',
     restoreBad: 'Damaged and skipped: {n}.', btnRestoreGo: 'Restore',
+    restoreLimit: 'Full version only – sheets: {k}. The free version stores {n} sheets. Already purchased? Tap “Restore purchases” in the settings first, then open the backup again.',
     restoredCopy: '{name} (backup)', msgBackupRestored: 'Restored – sheets: {n}, submissions: {r}.',
     msgRestoreNothing: 'Everything in the backup is already here (sheets: {n}).',
     folderAll: 'All', btnToFolder: 'Move to folder …', btnNewFolder: 'New folder', btnNoFolder: 'Remove from folder',
@@ -1533,6 +1541,9 @@ const i18n = {
 
     paywallTitle: 'Full version',
     paywall_sheets: 'The free version stores {n} sheets. The full version stores as many as you like.',
+    keepHintTitle: 'Keep your sheets?',
+    keepHintMsg: 'The free version stores {n} sheets. With the full version you can keep as many constructions as you like – plus PDF export, presenting on a projector, tasks as QR codes and the lab.',
+    paywall_taskRemove: 'Exercise sheets don\'t count towards the {n} free sheets – without its task this would be a regular sheet, and all {n} are already in use. The full version stores as many as you like.',
 
     msgRadiusZero: 'Open the compass first.',
     msgRadiusInvalid: 'Please enter a radius between 0 and {max} cm.',
@@ -2831,7 +2842,9 @@ function imgRect(o) {
 }
 
 /* opts.stored: eigenes, schon gespeichertes Blatt – zu groß wird gekürzt
-   statt abgelehnt (Importe und Links bleiben streng). */
+   statt abgelehnt (Importe und Links bleiben streng). Nur dann bleibt auch
+   exDemo erhalten: Importe, Sicherungen und Links werden normale Blätter
+   (sonst zählte ein von Hand markiertes Blatt nicht zur Grenze). */
 function sanitizeDoc(raw, newDocId, now, opts) {
   if (!raw || typeof raw !== 'object') throw new Error('notadoc');
   if (raw.format !== DOC_FORMAT) throw new Error('format');
@@ -2880,7 +2893,7 @@ function sanitizeDoc(raw, newDocId, now, opts) {
     /* Kennung des QR-Links, aus dem das Blatt stammt (doppeltes Scannen) */
     src: typeof raw.src === 'string' && /^[0-9a-z]{1,13}$/.test(raw.src) ? raw.src : null,
     /* Vorführung bzw. Lösung einer Übung: es gibt höchstens eine, die nächste ersetzt sie */
-    exDemo: raw.exDemo === true,
+    exDemo: stored && raw.exDemo === true,
     /* höchste genutzte Hilfestufe (0–4) */
     help: Math.round(cleanNum(raw.help, 0, 4, 0)),
     view: { cx: cleanNum(view.cx, -LIMITS.coord, LIMITS.coord, 0), cy: cleanNum(view.cy, -LIMITS.coord, LIMITS.coord, 0), zoom: cleanNum(view.zoom, 0.2, 10, 1) },
@@ -3000,6 +3013,29 @@ function planRestore(existing, docs) {
     else copy.push(d);
   }
   return { add, copy, same };
+}
+/* Grenze der kostenlosen Fassung (1.0.4): Zählt ein Blatt mit? Übungsblätter
+   (mit einer Übung als Aufgabe) und die Vorführung einer Übung nicht. */
+function sheetCounts(d) { return !!d && !d.exDemo && !(d.task && isExKind(d.task.kind)); }
+/* Hinweis „Blätter aufheben?" (1.0.4): Wer in der kostenlosen Fassung Blätter
+   leert oder löscht, erfährt beim zweiten Mal von der Vollversion – danach
+   höchstens alle 30 Tage. n = Zahl der Anlässe, at = zuletzt gezeigt (ms). */
+const KEEP_HINT = { first: 2, gapDays: 30 };
+function keepHintDue(n, at, now) {
+  return n >= KEEP_HINT.first && (!at || !(now - at < KEEP_HINT.gapDays * 864e5));
+}
+/* Wiederherstellen ohne Vollversion: Blätter, die nicht mitzählen, immer; die
+   übrigen nur bis zur freien Anzahl – Originale vor Kopien, neueste zuerst.
+   free = Infinity: alles. Ergebnis take = [{ d, copy }] in Planreihenfolge,
+   left = Zahl der Blätter, die die Vollversion brauchen. */
+function limitRestore(plan, free) {
+  const all = plan.add.map(d => ({ d, copy: false })).concat(plan.copy.map(d => ({ d, copy: true })));
+  if (free === Infinity) return { take: all, left: 0 };   /* nur ausdrücklich unbegrenzt; NaN o. Ä. = 0 */
+  const n = Math.max(0, Math.floor(free) || 0);
+  const counted = all.filter(x => sheetCounts(x.d))
+    .sort((a, b) => (a.copy - b.copy) || ((b.d.modified || 0) - (a.d.modified || 0)));
+  const keep = new Set(counted.slice(0, n));
+  return { take: all.filter(x => !sheetCounts(x.d) || keep.has(x)), left: Math.max(0, counted.length - n) };
 }
 function cleanResults(a) {
   if (!Array.isArray(a)) return [];
@@ -5963,7 +5999,7 @@ function linkKey(url) {
 /* =========================================================
    APP – Oberfläche, Eingabe, Speicher
    ========================================================= */
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const BUNDLE_ID = 'de.zirkelwerk.app';
 const PRODUCT_FULL = 'de.zirkelwerk.app.vollversion';
 const SUPPORT_MAIL = 'smaehlmann.appdev@gmail.com';
@@ -5996,7 +6032,7 @@ const DEFAULTS = {
   penOnly: 'auto', penSeen: false, toolbarSide: 'left', ppm: null,
   tool: 'pencil', pencilC: '#3b3f45', pencilW: 0.5, markerC: '#ffd400',
   lastDoc: null, helpSeen: false, calibHint: false, studentName: '', speakSteps: false, fingerHint: false, lastBackup: 0,
-  presentBold: true, rateFirst: 0, rateWins: 0, rateAsked: 0
+  presentBold: true, rateFirst: 0, rateWins: 0, rateAsked: 0, keepHintN: 0, keepHintAt: 0
 };
 const ENUMS = {
   theme: ['auto', 'light', 'dark'], paper: ['grid', 'blank'], pointStyle: ['cross', 'dot'],
@@ -6019,8 +6055,8 @@ function loadSettings() {
     else if (k === 'pencilW') s[k] = PENCIL_WIDTHS.includes(v) ? v : DEFAULTS.pencilW;
     else if (k === 'lastDoc') s[k] = typeof v === 'string' ? v : null;
     else if (k === 'studentName') s[k] = cleanStr(v, 30);
-    else if (k === 'lastBackup' || k === 'rateFirst' || k === 'rateAsked') s[k] = cleanNum(v, 0, 1e14, 0);
-    else if (k === 'rateWins') s[k] = Math.round(cleanNum(v, 0, 1e6, 0));
+    else if (k === 'lastBackup' || k === 'rateFirst' || k === 'rateAsked' || k === 'keepHintAt') s[k] = cleanNum(v, 0, 1e14, 0);
+    else if (k === 'rateWins' || k === 'keepHintN') s[k] = Math.round(cleanNum(v, 0, 1e6, 0));
   }
   return s;
 }
@@ -6223,7 +6259,7 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
    entfernt, zählt das Blatt wieder mit. Vorführungen/Lösungen einer Übung
    (exDemo) zählen auch nicht; davon bleibt immer nur die letzte. */
 async function countSheets() {
-  return (await dbAll()).filter(d => !d.exDemo && !(d.task && isExKind(d.task.kind))).length;
+  return (await dbAll()).filter(sheetCounts).length;
 }
 async function dbAll() {
   if (!DB.ok) return [...DB.mem.values()].map(clone);
@@ -6250,6 +6286,8 @@ let doc = null;
 const hist = new History(300);
 let snapCache = null;            // { cands } – verfällt bei jeder Änderung
 let contentDirty = false;        // Inhalt geändert → Datum und Vorschau neu
+const KEEP_PEAK = 5;             // so viele Objekte, dann zählt ganz Leeren als Anlass (keepHintEvent)
+let peakObjects = 0;             // größte Objektzahl des offenen Blatts seit dem Laden
 let saveTimer = null;
 let saveQueue = Promise.resolve();
 
@@ -8061,6 +8099,13 @@ function modifyObject(o, changes) {
 function undo() { if (G || PB.on) return; if (hist.undo(doc.objects)) contentChanged(); }
 function redo() { if (G || PB.on) return; if (hist.redo(doc.objects)) contentChanged(); }
 function contentChanged() {
+  /* Blatt ganz geleert (wegradiert, gelöscht, zurückgenommen), nachdem etwas
+     Nennenswertes darauf war → Anlass für den Hinweis „Blätter aufheben?" */
+  if (doc) {
+    const n = doc.objects.length;
+    if (n > peakObjects) peakObjects = n;
+    else if (n === 0 && peakObjects >= KEEP_PEAK) { peakObjects = 0; keepHintEvent(); }
+  }
   snapCache = null;
   if (imgSel) updateImgBar();
   if (hintGhost) { hintGhost = null; requestRender(false); }
@@ -8173,6 +8218,7 @@ async function loadDoc(d) {
   if (PB.on) { pbStop(); PB.on = false; PB.playing = false; }
   stepsCache = null;
   doc = d;
+  peakObjects = d && d.objects ? d.objects.length : 0;
   hist.clear();
   snapCache = null;
   imgSel = null; updateImgBar();
@@ -8206,7 +8252,9 @@ function canAddSheet(count) { return !LIMITS_ACTIVE || Purchase.owned || count <
 async function newSheet() {
   await saveNow();
   const all = await dbAll();
-  if (!canAddSheet(all.length)) return showPaywall('sheets');
+  /* wie countSheets – Übungsblätter und Vorführungen zählen nicht (bis 1.0.3
+     zählte hier jedes Blatt, nach drei Übungen kam die Paywall) */
+  if (!canAddSheet(all.filter(sheetCounts).length)) return showPaywall('sheets');
   const names = new Set(all.map(d => d.name));
   let n = all.length + 1;
   while (names.has(t('defaultSheetName', { n }))) n++;
@@ -8275,8 +8323,8 @@ async function sheetActions(id) {
       { label: t('btnToFolder'), value: 'folder' },
       { label: t('btnDuplicate'), value: 'dup' },
       { label: t('btnExport'), value: 'export' },
-      { label: t('btnPdf'), value: 'pdf' },
-      { label: t('btnQrSheet'), value: 'qr' },
+      { label: t('btnPdf'), value: 'pdf', locked: !canExportPdf() },
+      { label: t('btnQrSheet'), value: 'qr', locked: !canCreateQr() },
       { label: t('btnDelete'), value: 'delete', kind: 'danger' },
       { label: t('btnCancel'), value: null }
     ]
@@ -8305,8 +8353,9 @@ async function renameCurrentSheet() { if (doc) await renameSheet(doc); }
 
 async function duplicateSheet(d) {
   await saveNow();
-  if (!canAddSheet(await countSheets())) return showPaywall('sheets');
   const src = (doc && d.id === doc.id) ? doc : d;
+  /* Die Kopie ist nie eine Vorführung; eine Übungskopie zählt also nicht */
+  if (sheetCounts({ task: src.task }) && !canAddSheet(await countSheets())) return showPaywall('sheets');
   const copy = sanitizeDoc(clone(src), uid(), Date.now());
   copy.name = t('copyOf', { name: sheetName(src) }).slice(0, LIMITS.name);
   copy.src = null;   /* sonst fände erneutes Scannen zwei Blätter */
@@ -8321,6 +8370,9 @@ async function deleteSheet(d) {
     buttons: [{ label: t('btnCancel'), value: null }, { label: t('btnDelete'), value: 'ok', kind: 'danger' }]
   });
   if (ok !== 'ok') return;
+  /* Ein eigenes Blatt mit Inhalt löschen = Anlass für „Blätter aufheben?" */
+  const src = (doc && d.id === doc.id) ? doc : d;
+  if (sheetCounts(src) && src.objects && src.objects.length) keepHintEvent();
   /* Ein noch laufender Speichervorgang würde das gelöschte Blatt sonst
      gleich wieder anlegen. */
   const wasCurrent = !!(doc && d.id === doc.id);
@@ -8389,19 +8441,29 @@ async function restoreBackup(raw) {
   await saveNow();
   const existing = new Map((await dbAll()).map(d => [d.id, d.modified]));
   const plan = planRestore(existing, r.docs);
-  const nNew = plan.add.length + plan.copy.length;
+  /* Ohne Vollversion nur bis zur Blattgrenze (1.0.4) – sonst ließen sich über
+     Sicherungen beliebig viele Blätter anlegen. Wer gekauft hat, stellt den Kauf
+     vorher wieder her (Hinweis im Dialog). */
+  const free = (LIMITS_ACTIVE && !Purchase.owned) ? Math.max(0, FREE_SHEETS - await countSheets()) : Infinity;
+  const lim = limitRestore(plan, free);
+  const nNew = lim.take.length, nCopy = lim.take.filter(x => x.copy).length;
   const cur = loadResults(), merged = mergeResults(cur, r.results, RESULTS_MAX);
-  if (!nNew && !merged.added) { notify(t('msgRestoreNothing', { n: plan.same }), false); return; }
+  if (!nNew && !merged.added && !lim.left) { notify(t('msgRestoreNothing', { n: plan.same }), false); return; }
+  const go = nNew || merged.added;
+  const buttons = [{ label: t('btnCancel'), value: null }];
+  if (lim.left) buttons.push({ label: t('btnShowFull'), value: 'show', kind: go ? '' : 'primary' });
+  if (go) buttons.push({ label: t('btnRestoreGo'), value: 'ok', kind: 'primary' });
   const ok = await openDialog({
     title: t('restoreTitle'),
-    message: t('restoreMsg', { n: nNew, r: merged.added, same: plan.same, copy: plan.copy.length }) + (r.bad ? '\n' + t('restoreBad', { n: r.bad }) : ''),
-    buttons: [{ label: t('btnCancel'), value: null }, { label: t('btnRestoreGo'), value: 'ok', kind: 'primary' }]
+    message: t('restoreMsg', { n: nNew, r: merged.added, same: plan.same, copy: nCopy }) + (r.bad ? '\n' + t('restoreBad', { n: r.bad }) : '') +
+      (lim.left ? '\n\n' + t('restoreLimit', { k: lim.left, n: FREE_SHEETS }) : ''),
+    buttons
   });
+  if (ok === 'show') { openPurchase(); return; }
   if (ok !== 'ok') return;
   let done = 0;
   try {
-    for (const d of plan.add.concat(plan.copy)) {
-      const isCopy = plan.copy.includes(d);
+    for (const { d, copy: isCopy } of lim.take) {
       if (!d.keepId || isCopy) d.id = uid();
       if (isCopy) d.name = t('restoredCopy', { name: sheetName(d) }).slice(0, LIMITS.name);
       delete d.keepId;
@@ -8513,7 +8575,7 @@ async function onImportFile(ev) {
   let d;
   try { d = sanitizeDoc(raw, uid(), Date.now()); }
   catch (e) { notify(e.message === 'version' ? t('msgImportNewer') : t('msgImportInvalid'), true); return; }
-  if (!canAddSheet(await countSheets())) return showPaywall('sheets');
+  if (sheetCounts(d) && !canAddSheet(await countSheets())) return showPaywall('sheets');
   if (!d.name) d.name = file.name.replace(/\.(zirkelwerk|json)$/i, '').slice(0, LIMITS.name);
   if (!d.folder) d.folder = sheetFolder;   /* landet im gerade gewählten Ordner */
   d.thumb = makeThumb(d);
@@ -8834,7 +8896,8 @@ function openDialog(cfg) {
     bar.classList.toggle('menu', !!cfg.menu);
     (cfg.buttons || [{ label: t('btnOk'), value: 'ok', kind: 'primary' }]).forEach(b => {
       const el = document.createElement('button');
-      el.className = 'btn' + (b.kind ? ' ' + b.kind : '');
+      el.className = 'btn' + (b.kind ? ' ' + b.kind : '') + (b.locked ? ' locked' : '');
+      if (b.locked) el.setAttribute('aria-label', b.label + ' (' + t('setFull') + ')');
       if (b.icon && ICONS[b.icon]) {
         el.innerHTML = iconSvg(b.icon);
         const sp = document.createElement('span'); sp.textContent = b.label; el.appendChild(sp);
@@ -8910,7 +8973,7 @@ async function openMoreMenu() {
   const items = TOP_OVERFLOW.filter(x => x[1] && topHidden.includes(x[0])).reverse();   /* Reihenfolge wie in der Leiste */
   const a = await openDialog({
     title: t('moreTitle'), menu: true,
-    buttons: items.map(([id, key, icon]) => ({ label: t(key), value: id, icon })).concat([{ label: t('btnCancel'), value: null }])
+    buttons: items.map(([id, key, icon]) => ({ label: t(key), value: id, icon, locked: id === 'btnPresent' && !canPresent() })).concat([{ label: t('btnCancel'), value: null }])
   });
   const it = items.find(x => x[0] === a);
   if (it) it[3]();
@@ -8926,11 +8989,11 @@ async function openShareMenu() {
   const a = await openDialog({
     title: t('shareTitle'), menu: true,
     buttons: [
-      { label: t('btnQrTask'), value: 'qr', icon: 'qr' },
-      { label: t('btnPdf'), value: 'pdf', icon: 'pdf' },
+      { label: t('btnQrTask'), value: 'qr', icon: 'qr', locked: !canCreateQr() },
+      { label: t('btnPdf'), value: 'pdf', icon: 'pdf', locked: !canExportPdf() },
       { label: t('btnExport'), value: 'file', icon: 'exportI' },
-      { label: t('btnVideo'), value: 'video', icon: 'video' },
-      { label: t('btnResults'), value: 'results', icon: 'inbox' },
+      { label: t('btnVideo'), value: 'video', icon: 'video', locked: !canExportVideo() },
+      { label: t('btnResults'), value: 'results', icon: 'inbox', locked: !canCreateQr() },
       { label: t('btnCancel'), value: null }
     ]
   });
@@ -8965,7 +9028,15 @@ function applySettings() {
   requestRender(true);
 }
 function sel(id, on) { const el = document.getElementById(id); if (el) { el.classList.toggle('sel', !!on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+/* Schlösser an festen Knöpfen (1.0.4) – sichtbar, bevor man tippt. Die Sperren
+   selbst prüfen weiter die can…-Funktionen; Menüs setzen locked beim Öffnen. */
+const LOCKED_BUTTONS = [['btnPresent', () => canPresent()], ['btnDescCopy', () => canDescribe()], ['btnDescShare', () => canDescribe()], ['btnVideo', () => canExportVideo()],
+  ['btnResults', () => canCreateQr()], ['btnLabQr', () => canCreateQr()]];
+function updateLocks() {
+  for (const [id, can] of LOCKED_BUTTONS) { const e = document.getElementById(id); if (e) e.classList.toggle('locked', !can()); }
+}
 function refreshSettingsUI() {
+  updateLocks();
   sel('choiceLangDe', lang === 'de'); sel('choiceLangEn', lang === 'en');
   sel('choiceThemeAuto', S.theme === 'auto'); sel('choiceThemeLight', S.theme === 'light'); sel('choiceThemeDark', S.theme === 'dark');
   sel('choicePaperGrid', S.paper === 'grid'); sel('choicePaperBlank', S.paper === 'blank');
@@ -9179,11 +9250,13 @@ async function showPaywall(reason) {
     title: t('paywallTitle'), message: t('paywall_' + reason, { n: FREE_SHEETS }),
     buttons: [{ label: t('btnLater'), value: null }, { label: t('btnShowFull'), value: 'show', kind: 'primary' }]
   });
-  if (a === 'show') {
-    openSettings();
-    const sec = document.getElementById('purchaseSection');
-    if (sec && !sec.hidden) sec.scrollIntoView({ block: 'center' });
-  }
+  if (a === 'show') openPurchase();
+}
+/* Einstellungen mit dem Kaufbereich in Sicht */
+function openPurchase() {
+  openSettings();
+  const sec = document.getElementById('purchaseSection');
+  if (sec && !sec.hidden) sec.scrollIntoView({ block: 'center' });
 }
 
 /* ---------- Bitte um Bewertung (1.0.2) ----------
@@ -9212,6 +9285,28 @@ function rateMaybe() {
   if (PRESENT.on || PB.on || REC.on || G || topPanel() || !document.getElementById('dialog').hidden || document.hidden) return;
   S.rateAsked = Date.now(); saveSettings();
   try { LR.rating(() => {}, () => {}); } catch (e) { /* kein Dialog – nicht schlimm */ }
+}
+
+/* ---------- Hinweis „Blätter aufheben?" (1.0.4) ----------
+   Nur in der kostenlosen Fassung. Anlass: ein Blatt wird ganz geleert (vorher
+   mindestens KEEP_PEAK Objekte) oder ein eigenes Blatt mit Inhalt gelöscht.
+   Fällig nach keepHintDue (zweiter Anlass, dann höchstens alle 30 Tage); nie
+   mitten im Vorführen, in einer Geste oder über einem anderen Fenster. */
+function keepHintEvent() {
+  if (!LIMITS_ACTIVE || Purchase.owned) return;
+  S.keepHintN = Math.min(1e6, (S.keepHintN || 0) + 1); saveSettings();
+  setTimeout(keepHintMaybe, 600);
+}
+async function keepHintMaybe() {
+  if (!LIMITS_ACTIVE || Purchase.owned || !appStarted) return;
+  if (!keepHintDue(S.keepHintN, S.keepHintAt, Date.now())) return;
+  if (PRESENT.on || PB.on || REC.on || G || topPanel() || !document.getElementById('dialog').hidden || document.hidden) return;
+  S.keepHintAt = Date.now(); saveSettings();
+  const a = await openDialog({
+    title: t('keepHintTitle'), message: t('keepHintMsg', { n: FREE_SHEETS }),
+    buttons: [{ label: t('btnLater'), value: null }, { label: t('btnShowFull'), value: 'show', kind: 'primary' }]
+  });
+  if (a === 'show') openPurchase();
 }
 
 /* ---------------------------------------------------------
@@ -11072,12 +11167,25 @@ async function taskMenu() {
   if (!doc || !doc.task) return;
   const a = await openDialog({
     title: t('ariaTaskMore'), message: document.getElementById('taskText').textContent,
-    buttons: [{ label: t('btnRemoveTask'), value: 'remove', kind: 'danger' }, { label: t('btnQrTask'), value: 'qr' }, { label: t('btnResult'), value: 'res' }, { label: t('btnShowSolution'), value: 'sol' }, { label: t('btnCancel'), value: null }]
+    buttons: [{ label: t('btnRemoveTask'), value: 'remove', kind: 'danger' }, { label: t('btnQrTask'), value: 'qr', locked: !canCreateQr() }, { label: t('btnResult'), value: 'res' }, { label: t('btnShowSolution'), value: 'sol' }, { label: t('btnCancel'), value: null }]
   });
   if (a === 'res') return showResultQr();
   if (a === 'sol') showTaskSolution();
   else if (a === 'qr') showQr(linkForTask(doc.task), document.getElementById('taskText').textContent);
-  else if (a === 'remove') { doc.task = null; updateTaskBar(); scheduleSave(false); }
+  else if (a === 'remove') removeTask();
+}
+/* Aufgabe vom Blatt nehmen. Ein Übungsblatt zählt nicht zur Grenze der
+   kostenlosen Fassung, ohne Aufgabe aber schon – also vorher prüfen (1.0.4;
+   sonst ließen sich über Übungen beliebig viele Blätter anlegen). */
+async function removeTask() {
+  const d = doc;
+  if (!d || !d.task) return;
+  if (!sheetCounts(d) && sheetCounts(Object.assign({}, d, { task: null }))) {
+    const n = await countSheets();
+    if (doc !== d || !d.task) return;
+    if (!canAddSheet(n)) return showPaywall('taskRemove');
+  }
+  d.task = null; updateTaskBar(); scheduleSave(false);
 }
 
 /* ---------------------------------------------------------
@@ -11231,6 +11339,7 @@ async function init() {
   if (!S.helpSeen) openHelp();
   else maybeCalibHint();
   registerServiceWorker();
+  updateLocks();
   appStarted = true;
   if (linkQueue.length) await drainLinks();
 

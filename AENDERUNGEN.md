@@ -1,5 +1,31 @@
 # Änderungen
 
+## 1.0.4 – Vollversion sichtbarer, Blattgrenze der kostenlosen Fassung (Dezember 2026)
+
+- **Schloss an den Funktionen der Vollversion** (nur in der kostenlosen Fassung): Präsentieren in
+  der Kopfleiste, „Beschreibung kopieren“, „Teilen“ und „Als Video“ in der Konstruktionsleiste,
+  QR-Code, PDF, Video und Abgaben im Teilen-Menü, PDF und QR-Code im Blattmenü, QR-Code im
+  Aufgabenmenü und im Labor, Präsentieren im „⋯“-Menü (Handy), Abgaben in der Blattliste. Tippen
+  zeigt wie bisher den Hinweis auf die Vollversion; nach dem Kauf verschwinden die Schlösser sofort
+- **Hinweis „Blätter aufheben?“** (nur kostenlose Fassung): Wer ein Blatt ganz leert (wegradieren
+  oder zurücknehmen, vorher mindestens 5 Objekte) oder ein eigenes Blatt mit Inhalt löscht,
+  bekommt beim zweiten Mal einen kurzen Hinweis auf die Vollversion („Später“ / „Ansehen“),
+  danach höchstens alle 30 Tage. Nie beim Vorführen, Präsentieren oder über einem anderen Fenster
+- **„Neues Blatt“ zählt wie überall sonst:** Übungsblätter und die Vorführung einer Übung zählen
+  nicht zu den 3 freien Blättern. Bisher kam nach drei Übungen bei „Neues Blatt“ trotzdem der
+  Hinweis auf die Vollversion
+- **Aufgabe von einem Übungsblatt entfernen:** Ohne Aufgabe wird es ein normales Blatt. In der
+  kostenlosen Fassung geht das nur noch, wenn eines der 3 Blätter frei ist (sonst Hinweis auf die
+  Vollversion; die Übung bleibt, Zeichnen geht weiter)
+- **Sicherung wiederherstellen ohne Vollversion:** Übernommen werden nur so viele Blätter, wie bis
+  zur Grenze frei sind (Originale vor Kopien, neueste zuerst); Übungsblätter und Abgaben immer.
+  Der Dialog nennt die übrigen und erklärt: schon gekauft → erst „Käufe wiederherstellen“, dann
+  die Sicherung noch einmal öffnen. Mit Vollversion ändert sich nichts
+- Importierte Dateien, Sicherungen und QR-Blätter sind nie „Vorführung einer Übung“ (die Markierung
+  galt sonst auch für von Hand veränderte Dateien und zählte nicht zur Grenze)
+- Kopieren und Importieren eines Übungsblatts geht auch, wenn die 3 Blätter belegt sind (es zählt
+  ja nicht)
+
 ## 1.0.3 – Parabelschablone, Xcode 27 (November 2026)
 
 - **Parabelschablone** (neues Gerät in der Werkzeugleiste, kostenlos wie alle Werkzeuge):

@@ -34,9 +34,9 @@ PY
 
 pruefe "Übersetzung fehlt"          validate.js index.html "toolEraser: 'Eraser'," ""
 pruefe "Platzhalter verschieden"    validate.js index.html "defaultSheetName: 'Sheet {n}'" "defaultSheetName: 'Sheet'"
-pruefe "Version auseinander"        validate.js config.xml 'version="1.0.3"' 'version="1.0.4"'
-pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10003"' 'android-versionCode="10004"'
-pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.3" "zirkelwerk-1.0.2"
+pruefe "Version auseinander"        validate.js config.xml 'version="1.0.4"' 'version="1.0.5"'
+pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10004"' 'android-versionCode="10005"'
+pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.4" "zirkelwerk-1.0.3"
 pruefe "Rechtstext ohne docs/"      validate.js datenschutz.html "Stand: Oktober 2026" "Stand: November 2026"
 pruefe "Unbekanntes Symbol"         validate.js index.html 'data-icon="ruler"' 'data-icon="lineal"'
 pruefe "Handler fehlt"              validate.js index.html "onclick=\"openHelp()\"" "onclick=\"openHilfe()\""
@@ -95,7 +95,7 @@ pruefe "Herkunft ungeprüft"          coretest.js index.html "/^[0-9a-z]{1,13}$/
 pruefe "Zahlen stehen kopf"          coretest.js index.html "function textFlip(rot) { return Math.cos(rot) < -1e-9; }" "function textFlip(rot) { return false; }"
 pruefe "iPhone-Maß falsch"           coretest.js index.html "'390x844': 460 / 3, '393x852': 460 / 3," "'390x844': 460 / 3, '393x852': 326 / 2,"
 pruefe "XR und XS Max verwechselt"   coretest.js index.html "dpr >= 3 ? 458 / 3 : 326 / 2" "458 / 3"
-pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.3" "Stand 1.0.2"
+pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.4" "Stand 1.0.3"
 pruefe "Diagnose: Skala übersehen"  coretest.js index.html "if (near(got, 180 - want, T) && Math.abs(want - 90) > 4) return { why: 'scale' };" ""
 pruefe "Diagnose: Tausch übersehen"  coretest.js index.html "if (near(got, g[o], T) && near(meas[o], want, T)) return { why: 'swap', other: o };" ""
 pruefe "Hilfe: Spiegelung ignoriert" coretest.js index.html "for (const flip of [1, -1])" "for (const flip of [1])"
@@ -193,12 +193,35 @@ pruefe "Übung: Sechseck zu großzügig"      coretest.js index.html "      if (
 pruefe "Übung: Durchmesser nicht erkannt"  coretest.js index.html "      if (Math.abs(best.r - 2 * g.r) <= EX_TOL.r) is.why = 'ex_diam';" "      if (false) is.why = 'ex_diam';"
 pruefe "Übung: Beschriftung nicht gegeben" coretest.js index.html "      else if (o.m && o.m.giv === true) tx.m = { giv: true };" ""
 pruefe "Übung: Link-Fassung 3 fehlt"       coretest.js index.html "const LINK_V_TASK = 3;" "const LINK_V_TASK = 2;"
-pruefe "Übung: Blätter zählen mit"         smoketest.js index.html "filter(d => !d.exDemo && !(d.task && isExKind(d.task.kind))).length" "length"
+pruefe "Übung: Blätter zählen mit"         smoketest.js index.html "  return (await dbAll()).filter(sheetCounts).length;" "  return (await dbAll()).length;"
 pruefe "Übung: Labor gesperrt"             smoketest.js index.html "  if (!canUseLab()) labState.mode = 'ex';" "  if (!canUseLab()) return showPaywall('lab');"
 pruefe "Übung: Bereiche offen"             smoketest.js index.html "  if (m !== 'ex' && !canUseLab()) { showPaywall('lab'); return; }" ""
 pruefe "Übung: Vorführungen sammeln sich"  smoketest.js index.html "      await dbDel(old.id);" ""
 pruefe "Übung: Scheitel nicht aufs Karo"   smoketest.js index.html "        if (dist(inst.x, inst.y, gx, gy) <= tol) {" "        if (false) {"
 pruefe "Übung: Gerät liegt nicht bereit"   smoketest.js index.html "  if (grp && !doc.inst[grp].on) toggleInstrument(grp);" ""
+# 1.0.4: Blattgrenze
+pruefe "Grenze: Vorführung zählt"          coretest.js index.html "function sheetCounts(d) { return !!d && !d.exDemo && " "function sheetCounts(d) { return !!d && "
+pruefe "Grenze: Import behält exDemo"      coretest.js index.html "    exDemo: stored && raw.exDemo === true," "    exDemo: raw.exDemo === true,"
+pruefe "Grenze: Kopien vor Originalen"     coretest.js index.html "    .sort((a, b) => (a.copy - b.copy) || " "    .sort((a, b) => "
+pruefe "Grenze: NaN = unbegrenzt"          coretest.js index.html "  if (free === Infinity) return { take: all, left: 0 };" "  if (!(free < Infinity)) return { take: all, left: 0 };"
+pruefe "Grenze: Neues Blatt zählt alles"   smoketest.js index.html "  if (!canAddSheet(all.filter(sheetCounts).length)) return showPaywall('sheets');" "  if (!canAddSheet(all.length)) return showPaywall('sheets');"
+pruefe "Grenze: Aufgabe entfernen frei"    smoketest.js index.html "    if (!canAddSheet(n)) return showPaywall('taskRemove');" ""
+pruefe "Grenze: Wiederherstellen frei"     smoketest.js index.html "  const free = (LIMITS_ACTIVE && !Purchase.owned) ?" "  const free = false ?"
+pruefe "Grenze: Gekauft trotzdem begrenzt" smoketest.js index.html "  const free = (LIMITS_ACTIVE && !Purchase.owned) ?" "  const free = LIMITS_ACTIVE ?"
+pruefe "Grenze: Übungsimport gesperrt"     smoketest.js index.html "  if (sheetCounts(d) && !canAddSheet(await countSheets())) return showPaywall('sheets');" "  if (!canAddSheet(await countSheets())) return showPaywall('sheets');"
+# 1.0.4: Schlösser und Hinweis „Blätter aufheben?"
+pruefe "Hinweis: ohne Pause"              coretest.js index.html "!(now - at < KEEP_HINT.gapDays * 864e5)" "!(now - at < 0)"
+pruefe "Hinweis: schon beim ersten Mal"   coretest.js index.html "const KEEP_HINT = { first: 2, gapDays: 30 };" "const KEEP_HINT = { first: 1, gapDays: 30 };"
+pruefe "Schloss: nicht beim Start"        smoketest.js index.html "  updateLocks();
+  appStarted = true;" "  appStarted = true;"
+pruefe "Schloss: nicht nach dem Kauf"     smoketest.js index.html "function refreshSettingsUI() {
+  updateLocks();" "function refreshSettingsUI() {"
+pruefe "Schloss: Menüs ohne Schloss"      smoketest.js index.html "(b.locked ? ' locked' : '')" "''"
+pruefe "Schloss: Datei auch gesperrt"     smoketest.js index.html "{ label: t('btnExport'), value: 'file', icon: 'exportI' }," "{ label: t('btnExport'), value: 'file', icon: 'exportI', locked: true },"
+pruefe "Hinweis: auch mit Vollversion"    smoketest.js index.html "  if (!LIMITS_ACTIVE || Purchase.owned) return;
+  S.keepHintN" "  S.keepHintN"
+pruefe "Hinweis: jedes Mini-Blatt zählt"  smoketest.js index.html "else if (n === 0 && peakObjects >= KEEP_PEAK)" "else if (n === 0)"
+pruefe "Hinweis: Löschen zählt nicht"     smoketest.js index.html "  if (sheetCounts(src) && src.objects && src.objects.length) keepHintEvent();" ""
 echo ""
 echo "Gegenprobe: $erkannt von $gesamt Mutationen erkannt."
 if [ ${#blind[@]} -gt 0 ]; then printf '  blind: %s\n' "${blind[@]}"; exit 1; fi

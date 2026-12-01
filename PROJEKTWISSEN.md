@@ -1,4 +1,4 @@
-# Zirkelwerk – Projektwissen, Stand 1.0.3 (Parabelschablone, Xcode 27)
+# Zirkelwerk – Projektwissen, Stand 1.0.4 (Vollversion sichtbarer, Blattgrenze dicht)
 
 ## Entscheidungen
 
@@ -272,7 +272,7 @@
 - **Sicherung** `{format:'zirkelwerk-backup', v:1, docs, results}` (`makeBackup`, `readBackup`,
   `planRestore`: gleiche Kennung + Stand → übersprungen, anderer Stand → Kopie „(Sicherung)").
   Import erkennt Sicherungen (bis 150 MB). `S.lastBackup` für den Hinweis (`BACKUP_DUE_DAYS` 30).
-  Hinweis: Wiederherstellen prüft die Grenze der kostenlosen Fassung nicht (Datenrettung).
+  Wiederherstellen ohne Vollversion nur bis zur Blattgrenze (seit 1.0.4, siehe dort).
 - **Ordner** = Feld `folder` am Blatt (`cleanFolder`, `folderList`, `sameFolder` ohne Groß/klein);
   Filter `sheetFolder`, neue/importierte Blätter landen im gewählten Ordner.
 - **Text verschieben**: Text-Werkzeug auf vorhandenem Text → `tmove` (ein `mod`).
@@ -344,7 +344,7 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
   (`Purchase.busy`). Paywall „Ansehen" → Einstellungen, Kaufbereich in Sicht gescrollt.
 - Kostenlos: alle Werkzeuge, Bilder, Texte, Farben, Wiedergabe und Kurzbeschreibung,
   3 Blätter, QR-Aufgaben öffnen und prüfen, Rückmeldung zeigen.
-- Entschieden: Wiederherstellen aus einer Sicherung prüft die Blattgrenze nicht (Datenrettung).
+- Wiederherstellen aus einer Sicherung: bis 1.0.3 ohne Blattgrenze, seit 1.0.4 begrenzt (siehe dort).
 - Ablauftest: Hauptteil als Besitzer (`zw.full = 1`), eigener Abschnitt für die kostenlose Fassung.
 
 ## 1.0.2 – Präsentieren, Teilen, dichte QR-Codes
@@ -447,6 +447,35 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
   `UIApplicationSceneManifest` mit Scene-Delegate, ein Fenster, `openURLContexts`.
 - Auf Gerät prüfen: Start unter iOS 27 (TestFlight), QR-Code bei geschlossener App (Kaltstart),
   Teilen-Blatt und Bewertungsdialog unter Szenen, Parabel mit Pencil und Finger.
+
+## 1.0.4 – Vollversion sichtbarer, Blattgrenze der kostenlosen Fassung
+
+- Anlass: viele Downloads, wenige Käufe. Zirkelwerk hat keinen Knopf „Blatt leeren“ – geleert wird
+  durch Wegradieren/Rückgängig oder Löschen + neues Blatt. Das bleibt erlaubt.
+- **Schlösser** (`.locked`, CSS `::after` 🔒; `.tb.locked` als kleines Abzeichen): feste Knöpfe in
+  `LOCKED_BUTTONS` → `updateLocks()` (beim Start und in `refreshSettingsUI`, also auch nach dem
+  Kauf); Menüs über `openDialog`-Knopf `locked: true` (Klasse + aria-label „… (Vollversion)“).
+  Gesperrt bleibt alles über die `can…`-Funktionen; das Schloss ist nur Anzeige.
+- **Hinweis „Blätter aufheben?“** (`keepHintEvent`/`keepHintMaybe`, Texte `keepHint*`): Anlässe =
+  Blatt wird leer, nachdem es seit dem Laden ≥ `KEEP_PEAK` (5) Objekte hatte (`peakObjects` in
+  `contentChanged`, gesetzt in `loadDoc`), oder `deleteSheet` eines gezählten Blatts mit Inhalt.
+  Kern `keepHintDue(n, at, now)`: ab dem 2. Anlass, dann höchstens alle 30 Tage (`KEEP_HINT`).
+  Einstellungen `keepHintN`, `keepHintAt`. Nur kostenlos, nie bei Präsentation/Wiedergabe/Video/
+  Geste/offenem Fenster/Hintergrund. „Ansehen“ → `openPurchase()`.
+- Kern: `sheetCounts(d)` (zählt mit: kein `exDemo`, keine Übung als Aufgabe) – einzige Regel,
+  `countSheets()`, `newSheet`, Kopieren, Import, Aufgabe entfernen und Wiederherstellen nutzen sie.
+  QR-Blätter und Nicht-Übungs-QR-Aufgaben werden ohne Prüfung angelegt, zählen danach aber mit.
+- `sanitizeDoc` behält `exDemo` nur mit `{ stored: true }` – Importe, Sicherungen, Links nie.
+- **Aufgabe entfernen** (`removeTask`): würde ein Übungsblatt dadurch mitzählen → `canAddSheet`,
+  sonst Paywall `taskRemove`.
+- **Wiederherstellen** (`limitRestore(plan, free)` im Kern): ohne Vollversion `free` = 3 − gezählte
+  Blätter; nicht zählende immer, zählende Originale vor Kopien, neueste zuerst; `left` → Text
+  `restoreLimit` und Knopf „Ansehen“ (`openPurchase`). Abgaben immer. Ersetzt die Entscheidung
+  „Wiederherstellen prüft die Grenze nicht“ (gekauft → erst Käufe wiederherstellen).
+- Bewusst offen: Erstattung behält die Vollversion (`zw.full`), Leeren eines Blatts ist erlaubt.
+- Zu entscheiden: QR-Blätter/-Aufgaben zählen nach dem Öffnen mit (3c sagt „zählen nicht“).
+- Ablauftest: Wächter 8 Minuten; Funktionen, die eine Paywall öffnen können, nur anstoßen und
+  mit Zeitlimit auf den Zustand warten – sonst hängt eine Mutation, statt zu scheitern.
 
 ## Offen
 

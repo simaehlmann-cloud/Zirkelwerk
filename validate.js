@@ -107,7 +107,7 @@ if (packs) {
   for (const k of ['sizeSmall', 'sizeMedium', 'sizeLarge', 'styleMarker', 'styleColor', 'ariaLock', 'ariaUnlock']) used.add(k);
   /* Kurzbezeichnungen der Befunde in den Abgaben: zu jeder Diagnose und jeder Befundart */
   used.add('paywall_results');
-  for (const m of js.matchAll(/showPaywall\('([a-z]+)'\)/g)) used.add('paywall_' + m[1]);
+  for (const m of js.matchAll(/showPaywall\('([a-zA-Z]+)'\)/g)) used.add('paywall_' + m[1]);
   for (const k of [...used]) {
     if (k.startsWith('why_')) used.add('res_' + k.slice(4));
     if (k.startsWith('chk_g_') && !/^chk_g_(angle_|none_)/.test(k)) used.add('res_g_' + k.slice(6));

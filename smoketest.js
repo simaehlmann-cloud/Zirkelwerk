@@ -1605,6 +1605,9 @@ async function main() {
       });
       ok(ct.every(c => c >= 4.5), 'Großansicht dunkel: Falten/Farben gut lesbar (Kontrast ≥ 4,5)', ct);
     }
+    /* 1.0.4: Mit Vollversion nirgends ein Schloss, und der Hinweis „Blätter aufheben?" zählt nie –
+       obwohl der Hauptteil Blätter oft leert und löscht */
+    ok(await page.evaluate(() => document.querySelectorAll('.locked').length === 0 && window.__zw.S.keepHintN === 0), 'Gekauft: keine Schlösser, kein Hinweis „Blätter aufheben?"', await page.evaluate(() => [document.querySelectorAll('.locked').length, window.__zw.S.keepHintN]));
     /* ---------- Kostenlose Fassung (ohne Kauf) ---------- */
     {
       const fr = await launch({ locale: 'de-DE' });
@@ -1614,6 +1617,61 @@ async function main() {
       await fp.click('#helpPanel header .tb');
       const dlg = async () => ({ title: await fp.textContent('#dialogTitle'), msg: await fp.textContent('#dialogMessage') });
       const later = () => fp.click('#dialogButtons .btn >> text=Später');
+      /* ---------- 1.0.4: Schlösser an Funktionen der Vollversion ---------- */
+      {
+        const LOCK_IDS = ['btnPresent', 'btnDescCopy', 'btnDescShare', 'btnVideo', 'btnResults', 'btnLabQr'];
+        const locks = await fp.evaluate(ids => ids.filter(id => !document.getElementById(id).classList.contains('locked')), LOCK_IDS);
+        ok(locks.length === 0, 'Kostenlos: Schloss an Präsentieren, Beschreibung, Video, Abgaben, Labor-QR (gleich beim Start)', locks);
+        ok(await fp.evaluate(() => getComputedStyle(document.getElementById('btnPresent'), '::after').content.includes('🔒')), 'Kostenlos: Schloss in der Kopfleiste sichtbar');
+        await fp.evaluate(() => { openShareMenu(); });
+        await fp.waitForSelector('#dialog:not([hidden])');
+        const sm = await fp.evaluate(() => [...document.querySelectorAll('#dialogButtons .btn')].map(b => [b.textContent.trim(), b.classList.contains('locked'), b.getAttribute('aria-label') || '']));
+        ok(JSON.stringify(sm.map(x => x[1])) === JSON.stringify([true, true, false, true, true, false]), 'Kostenlos: Teilen-Menü – Schloss an QR, PDF, Video, Abgaben; Datei und Abbrechen frei', sm);
+        ok(/\(Vollversion\)$/.test(sm[1][2]), 'Kostenlos: Schloss auch für VoiceOver („(Vollversion)")', sm[1]);
+        await fp.evaluate(() => finishDialog(null));
+        /* Kauf während der Sitzung → Schlösser verschwinden sofort */
+        const after = await fp.evaluate(ids => { Purchase.owned = true; refreshSettingsUI(); const r = ids.filter(id => document.getElementById(id).classList.contains('locked')); Purchase.owned = false; refreshSettingsUI(); return r; }, LOCK_IDS);
+        ok(after.length === 0 && await fp.evaluate(() => document.getElementById('btnPresent').classList.contains('locked')), 'Kostenlos: nach dem Kauf sofort ohne Schloss (und zurück)', after);
+      }
+      /* ---------- 1.0.4: Hinweis „Blätter aufheben?" ---------- */
+      {
+        const N = () => fp.evaluate(() => window.__zw.S.keepHintN);
+        const title = () => fp.evaluate(() => document.getElementById('dialog').hidden ? '' : document.getElementById('dialogTitle').textContent);
+        const fill = n => fp.evaluate(n => { for (let i = 0; i < n; i++) addObjects([{ type: 'point', x: 200 + i * 10, y: 200, name: '' }]); }, n);
+        const wipe = () => fp.evaluate(() => deleteObjects(window.__zw.doc.objects.slice()));
+        await fp.evaluate(() => { S.keepHintN = 0; S.keepHintAt = 0; saveSettings(); });
+        await fill(5); await wipe(); await fp.waitForTimeout(900);
+        ok(await N() === 1 && await title() === '', 'Hinweis: erstes Leeren zählt, noch kein Hinweis', [await N(), await title()]);
+        await fill(4); await wipe(); await fp.waitForTimeout(900);
+        ok(await N() === 1 && await title() === '', 'Hinweis: fast leeres Blatt (4 Objekte) leeren zählt nicht', await N());
+        await fill(5); await wipe();
+        await fp.waitForFunction(() => !document.getElementById('dialog').hidden, null, { timeout: 3000 }).catch(() => {});
+        const hm = await fp.evaluate(() => document.getElementById('dialogMessage').textContent);
+        ok(await N() === 2 && await title() === 'Blätter aufheben?' && /3 Blätter/.test(hm) && /Präsentieren/.test(hm), 'Hinweis: beim zweiten Leeren „Blätter aufheben?"', [await N(), await title(), hm]);
+        if (await title()) await later();
+        await fill(5); await wipe(); await fp.waitForTimeout(900);
+        ok(await N() === 3 && await title() === '', 'Hinweis: danach nicht gleich wieder');
+        /* Nach 30 Tagen wieder – diesmal über Rückgängig geleert, „Ansehen" führt zum Kauf */
+        await fp.evaluate(() => { S.keepHintAt = Date.now() - 31 * 864e5; saveSettings(); });
+        await fill(5);
+        await fp.evaluate(() => { for (let i = 0; i < 5; i++) undo(); });
+        await fp.waitForFunction(() => !document.getElementById('dialog').hidden, null, { timeout: 3000 }).catch(() => {});
+        ok(await title() === 'Blätter aufheben?' && await fp.evaluate(() => window.__zw.doc.objects.length) === 0, 'Hinweis: nach 30 Tagen wieder (auch über Rückgängig)');
+        if (await title()) await fp.click('#dialogButtons .btn >> text=Ansehen');
+        ok(await fp.isVisible('#settingsPanel') && await fp.isVisible('#purchaseSection'), 'Hinweis: „Ansehen" öffnet den Kaufbereich');
+        if (await fp.isVisible('#settingsPanel')) await fp.click('#settingsPanel header .tb');
+        /* Ein Blatt mit Inhalt löschen ist auch ein Anlass (Hinweis jetzt nicht fällig) */
+        const n0 = await N();
+        await fp.evaluate(() => { newSheet(); });
+        await fp.waitForFunction(() => window.__zw.doc && window.__zw.doc.name === 'Blatt 2', null, { timeout: 3000 }).catch(() => {});
+        await fill(1);
+        await fp.evaluate(() => saveNow());
+        await fp.evaluate(() => { deleteSheet(window.__zw.doc); });
+        await fp.waitForFunction(() => !document.getElementById('dialog').hidden && document.getElementById('dialogTitle').textContent !== '', null, { timeout: 3000 }).catch(() => {});
+        if (await fp.isVisible('#dialog')) await fp.evaluate(() => finishDialog('ok'));
+        await fp.waitForTimeout(900);
+        ok(await N() === n0 + 1 && await title() === '' && await fp.evaluate(async () => (await dbAll()).length) === 1, 'Hinweis: Blatt mit Inhalt löschen zählt als Anlass', [n0, await N(), await title()]);
+      }
       /* Gesperrte Bereiche zeigen den Hinweis auf die Vollversion */
       /* Seit 1.0.3: Das Labor öffnet bei den freien Übungen; die übrigen Bereiche zeigen den Hinweis */
       await fp.click('#btnLab');
@@ -1663,13 +1721,118 @@ async function main() {
       await fp.waitForFunction(() => window.__zw.PB.on && window.__zw.doc.name.includes('Kreis'), null, { timeout: 5000 });
       ok(await fp.evaluate(async () => (await dbAll()).filter(d => d.exDemo).length) === 1 && await fp.evaluate(() => countSheets()) === 1, 'Kostenlos: nur eine Vorführung bleibt, zählt nicht zur Grenze');
       await fp.evaluate(() => { pbExit(); closeProto(); });
+      /* ---------- 1.0.4: Blattgrenze dicht und fair ---------- */
+      {
+        const before = await fp.evaluate(async () => (await dbAll()).map(d => d.id));
+        const counted = () => fp.evaluate(() => countSheets());
+        /* Nie auf Funktionen warten, die einen Dialog öffnen könnten (sonst hängt der
+           Test, statt zu scheitern): anstoßen, dann mit Zeitlimit auf den Zustand warten. */
+        const dlgOpen = () => fp.isVisible('#dialog');
+        const waitDlg = title => fp.waitForFunction(t => !document.getElementById('dialog').hidden && document.getElementById('dialogTitle').textContent === t, title, { timeout: 4000 }).then(() => true, () => false);
+        const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 4000)) { if (await fn()) return true; await fp.waitForTimeout(80); } return false; };
+        const fire = (f, arg) => fp.evaluate(([f, arg]) => { (0, eval)('(' + f + ')')(arg); }, [String(f), arg]);
+        const close = async () => { if (await dlgOpen()) await fp.evaluate(() => finishDialog(null)); await fp.waitForTimeout(50); };
+        const msg = async () => (await dlgOpen()) ? await fp.textContent('#dialogMessage') : '(kein Dialog)';
+        const pickFile = async (name, obj) => {
+          await fp.evaluate(() => { document.getElementById('importInput').value = ''; document.getElementById('toast').textContent = ''; });
+          await fp.setInputFiles('#importInput', { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(obj)) });
+        };
+        /* „Neues Blatt" zählt wie countSheets: drei Übungen + Vorführung blockieren nicht mehr */
+        ok(await counted() === 1 && await count() === 5, 'Grenze 1.0.4: Ausgangslage – ein normales Blatt, drei Übungen, eine Vorführung', [await counted(), await count()]);
+        let opened = false;
+        for (const n of [6, 7]) { await fire(() => newSheet()); await until(async () => await dlgOpen() || await count() === n); opened = opened || await dlgOpen(); await close(); }
+        ok(!opened && await counted() === 3 && await count() === 7, 'Grenze 1.0.4: nach Übungen noch zwei neue Blätter ohne Hinweis', [opened, await counted(), await count()]);
+        await fire(() => newSheet());
+        await waitDlg('Vollversion');
+        ok(/3 Blätter/.test(await msg()) && await count() === 7, 'Grenze 1.0.4: viertes gezähltes Blatt → Hinweis');
+        await close();
+        /* Aufgabe von einem Übungsblatt entfernen: bei voller Grenze gesperrt */
+        const exId = await fp.evaluate(async () => (await dbAll()).find(d => d.task && d.task.kind === 'xlen').id);
+        await fp.evaluate(async id => { await saveNow(); await loadDoc(prepareLoaded(await dbGet(id))); }, exId);
+        ok(await fp.evaluate(id => window.__zw.doc.id === id, exId), 'Grenze 1.0.4: Übungsblatt geöffnet');
+        await fire(() => taskMenu());
+        if (await waitDlg('Aufgabe')) await fp.click('#dialogButtons .btn >> text=Aufgabe entfernen');
+        await waitDlg('Vollversion');
+        const m1 = await msg();
+        ok(/Übungsblätter zählen nicht/.test(m1) && /3 freien/.test(m1), 'Grenze 1.0.4: Aufgabe entfernen → eigener Hinweis', m1);
+        await close();
+        await fp.evaluate(() => saveNow());
+        ok(await fp.evaluate(async id => !!window.__zw.doc.task && !!(await dbGet(id)).task, exId) && await counted() === 3 && await fp.isVisible('#taskBar'), 'Grenze 1.0.4: Aufgabe bleibt (Blatt und Speicher), Grenze unverändert');
+        /* Übungsblatt kopieren und importieren geht trotz voller Grenze – zählt ja nicht */
+        await fire(id => dbGet(id).then(duplicateSheet), exId);
+        await until(async () => await dlgOpen() || await count() === 8);
+        ok(!(await dlgOpen()) && await count() === 8 && await counted() === 3, 'Grenze 1.0.4: Übungsblatt kopieren bei voller Grenze', [await count(), await counted()]);
+        await close();
+        const exRaw = await fp.evaluate(async id => { const x = await dbGet(id); delete x.thumb; return x; }, exId);
+        await pickFile('uebung.zirkelwerk', exRaw);
+        await until(async () => await dlgOpen() || await count() === 9);
+        ok(!(await dlgOpen()) && await count() === 9 && await counted() === 3, 'Grenze 1.0.4: Übungsblatt importieren bei voller Grenze', [await count(), await counted()]);
+        await close();
+        /* Normales Blatt importieren – auch mit von Hand gesetztem exDemo – bleibt gesperrt */
+        const normRaw = Object.assign({}, exRaw, { task: null, name: 'Normal' });
+        await pickFile('normal.zirkelwerk', normRaw);
+        await waitDlg('Vollversion');
+        ok(/3 Blätter/.test(await msg()) && await count() === 9, 'Grenze 1.0.4: normales Blatt importieren gesperrt');
+        await close();
+        await pickFile('trick.zirkelwerk', Object.assign({}, normRaw, { exDemo: true }));
+        await waitDlg('Vollversion');
+        ok(/3 Blätter/.test(await msg()) && await count() === 9 && await counted() === 3, 'Grenze 1.0.4: Import mit exDemo = true zählt trotzdem (gesperrt)', [await count(), await counted()]);
+        await close();
+        /* Sicherung wiederherstellen ohne Vollversion */
+        const bk = await fp.evaluate(raw => {
+          const mk = (id, name, modified, extra) => Object.assign({}, raw, { id, name, modified, task: null, exDemo: false }, extra || {});
+          return makeBackup([mk('neua1', 'Alt', 1000), mk('neub2', 'Neu', 3000), mk('demo3', 'Demo', 2000, { exDemo: true }), mk('uebx4', 'Übung', 1500, { task: raw.task })], [], { app: 'x', created: 1 });
+        }, exRaw);
+        const restoreDone = () => until(() => fp.evaluate(() => /Wiederhergestellt/.test(document.getElementById('toast').textContent)));
+        await pickFile('sicherung.zirkelwerk', bk);
+        await waitDlg('Sicherung wiederherstellen');
+        let m = await msg();
+        ok(m.startsWith('Neu dazu – Blätter: 1') && m.includes('Nur mit der Vollversion – Blätter: 3') && m.includes('Käufe wiederherstellen'), 'Wiederherstellen kostenlos: nur Übungsblatt, drei brauchen die Vollversion', m);
+        ok(await fp.locator('#dialogButtons .btn', { hasText: 'Ansehen' }).count() === 1 && await fp.locator('#dialogButtons .btn', { hasText: 'Wiederherstellen' }).count() === 1, 'Wiederherstellen kostenlos: „Ansehen" und „Wiederherstellen"');
+        if (await dlgOpen()) await fp.evaluate(() => finishDialog('ok'));
+        await restoreDone();
+        ok(await count() === 10 && await counted() === 3 && /Blätter: 1/.test(await fp.textContent('#toast')), 'Wiederherstellen kostenlos: nur das Übungsblatt übernommen', [await count(), await counted(), await fp.textContent('#toast')]);
+        /* Ein Blatt frei machen → genau eins, das neueste */
+        const extra = await fp.evaluate(async before => {
+          const cur = window.__zw.doc && window.__zw.doc.id;
+          const d = (await dbAll()).find(x => !before.includes(x.id) && sheetCounts(x) && x.id !== cur);
+          if (!d) return null;
+          await dbDel(d.id); return d.id;
+        }, before);
+        ok(!!extra && await counted() === 2, 'Wiederherstellen kostenlos: ein Blatt gelöscht (Vorbereitung)');
+        await pickFile('sicherung.zirkelwerk', bk);
+        await waitDlg('Sicherung wiederherstellen');
+        m = await msg();
+        ok(m.startsWith('Neu dazu – Blätter: 1') && m.includes('Schon vorhanden: 1') && m.includes('Blätter: 2'), 'Wiederherstellen kostenlos: ein Platz frei → eins dazu, zwei fehlen', m);
+        if (await dlgOpen()) await fp.evaluate(() => finishDialog('ok'));
+        await restoreDone();
+        ok(await counted() === 3 && await fp.evaluate(async () => !!(await dbGet('neub2')) && !(await dbGet('neua1')) && !(await dbGet('demo3'))), 'Wiederherstellen kostenlos: das neueste Blatt kam dazu');
+        /* Kein Platz, nichts Freies dabei → nur Abbrechen und „Ansehen" */
+        await pickFile('sicherung.zirkelwerk', bk);
+        await waitDlg('Sicherung wiederherstellen');
+        ok(await dlgOpen() && await fp.locator('#dialogButtons .btn', { hasText: 'Wiederherstellen' }).count() === 0 && await fp.locator('#dialogButtons .btn.primary', { hasText: 'Ansehen' }).count() === 1, 'Wiederherstellen kostenlos: nichts übernehmbar → kein Wiederherstellen-Knopf');
+        if (await dlgOpen()) await fp.click('#dialogButtons .btn >> text=Ansehen');
+        ok(await fp.isVisible('#settingsPanel') && await fp.isVisible('#purchaseSection') && await counted() === 3, 'Wiederherstellen kostenlos: „Ansehen" öffnet den Kaufbereich');
+        await close();
+        if (await fp.isVisible('#settingsPanel')) await fp.click('#settingsPanel header .tb');
+        /* Aufräumen: erstes Blatt öffnen, alles aus diesem Abschnitt löschen */
+        await fp.evaluate(async before => {
+          await saveNow();
+          const keep = (await dbAll()).filter(d => before.includes(d.id));
+          const first = keep.find(d => sheetCounts(d));
+          await loadDoc(prepareLoaded(first)); await saveNow();
+          for (const d of await dbAll()) if (!before.includes(d.id)) await dbDel(d.id);
+        }, before);
+        ok(await count() === 5 && await counted() === 1, 'Grenze 1.0.4: aufgeräumt', await count());
+      }
       /* Für die folgenden Prüfungen der Blattgrenze: Übungsblätter wieder löschen */
       await fp.evaluate(async () => { S.lastDoc = null; saveSettings(); for (const d of await dbAll()) if (d.exDemo || (d.task && isExKind(d.task.kind))) await dbDel(d.id); });
       await fp.reload(); await fp.waitForFunction(() => window.__zw && window.__zw.ready);
       if (await fp.isVisible('#helpPanel')) await fp.click('#helpPanel header .tb');
       ok(await count() === 1, 'Kostenlos: Übungsblätter gelöscht (Vorbereitung)', await count());
       /* Drei Blätter frei, das vierte nicht */
-      await fp.evaluate(() => newSheet()); await fp.evaluate(() => newSheet());
+      /* nicht auf newSheet warten – zeigt es (fälschlich) die Paywall, hinge der Test */
+      for (const n of [2, 3]) { await fp.evaluate(() => { newSheet(); }); await fp.waitForFunction(async n => !document.getElementById('dialog').hidden || (await dbAll()).length === n, n, { timeout: 4000 }).catch(() => {}); }
       ok(await count() === 3 && !(await fp.isVisible('#dialog')), 'Kostenlos: drei Blätter ohne Hinweis');
       await fp.evaluate(() => { newSheet(); });
       await fp.waitForSelector('#dialog:not([hidden])');
@@ -1690,6 +1853,37 @@ async function main() {
       ok(await fp.isVisible('#labPanel') && !(await fp.isVisible('#dialog')), 'Gekauft: Labor öffnet');
       await fp.evaluate(() => { closePanel('labPanel'); openSettings(); });
       ok(!(await fp.isVisible('#btnBuy')) && /freigeschaltet/.test(await fp.textContent('#purchaseState')), 'Gekauft: Kaufknopf verschwindet, Dank angezeigt');
+      ok(await fp.evaluate(() => document.querySelectorAll('.locked').length) === 0, 'Gekauft: keine Schlösser mehr (auch im Labor)');
+      /* Mit Vollversion zählt Leeren nie als Anlass für „Blätter aufheben?" */
+      await fp.evaluate(() => { S.keepHintN = 0; S.keepHintAt = 0; saveSettings(); closePanel('settingsPanel');
+        for (let k = 0; k < 3; k++) { for (let i = 0; i < 6; i++) addObjects([{ type: 'point', x: 200 + i * 10, y: 220, name: '' }]); deleteObjects(window.__zw.doc.objects.slice()); } });
+      await fp.waitForTimeout(1000);
+      ok(await fp.evaluate(() => window.__zw.S.keepHintN) === 0 && !(await fp.isVisible('#dialog')), 'Gekauft: Leeren zeigt nie „Blätter aufheben?"', await fp.evaluate(() => window.__zw.S.keepHintN));
+      await fp.evaluate(() => openSettings());
+      /* 1.0.4: Gekauft → Aufgabe entfernen und Wiederherstellen ohne Grenze */
+      await fp.click('#settingsPanel header .tb');
+      await fp.evaluate(() => { openLab(); labSetMode('ex'); labSelectEx('xlen'); });
+      await fp.click('#btnLabSelf');
+      await fp.waitForFunction(() => window.__zw.doc.task && window.__zw.doc.task.kind === 'xlen', null, { timeout: 4000 });
+      ok(await fp.evaluate(() => countSheets()) === 3, 'Gekauft: drei normale Blätter und ein Übungsblatt (Vorbereitung)', await fp.evaluate(() => countSheets()));
+      await fp.evaluate(() => { taskMenu(); });
+      await fp.waitForFunction(() => !document.getElementById('dialog').hidden && document.getElementById('dialogTitle').textContent === 'Aufgabe', null, { timeout: 4000 });
+      await fp.click('#dialogButtons .btn >> text=Aufgabe entfernen');
+      await fp.waitForFunction(() => !window.__zw.doc.task, null, { timeout: 4000 }).catch(() => {});
+      await fp.evaluate(() => saveNow());
+      ok(!(await fp.isVisible('#dialog')) && await fp.evaluate(() => countSheets()) === 4, 'Gekauft: Aufgabe entfernen geht, Blatt zählt normal');
+      const bkFull = await fp.evaluate(() => {
+        const raw = { format: DOC_FORMAT, v: DOC_VERSION, objects: [] };
+        return makeBackup([1, 2, 3, 4].map(i => Object.assign({}, raw, { id: 'voll' + i, name: 'Voll ' + i, modified: i })), [], {});
+      });
+      await fp.evaluate(() => { document.getElementById('importInput').value = ''; });
+      await fp.setInputFiles('#importInput', { name: 'sicherung.zirkelwerk', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bkFull)) });
+      await fp.waitForFunction(() => !document.getElementById('dialog').hidden && document.getElementById('dialogTitle').textContent === 'Sicherung wiederherstellen', null, { timeout: 4000 });
+      const mFull = await fp.textContent('#dialogMessage');
+      ok(mFull.startsWith('Neu dazu – Blätter: 4') && !mFull.includes('Vollversion') && !(await fp.isVisible('#dialogButtons .btn >> text=Ansehen')), 'Gekauft: Wiederherstellen ohne Grenze und ohne Hinweis', mFull);
+      await fp.click('#dialogButtons .btn >> text=Wiederherstellen');
+      await fp.waitForFunction(() => /Wiederhergestellt/.test(document.getElementById('toast').textContent), null, { timeout: 4000 }).catch(() => {});
+      ok(await fp.evaluate(() => countSheets()) === 8, 'Gekauft: alle vier Blätter wiederhergestellt');
       ok(ferr.length === 0, 'Kostenlos: keine Skriptfehler', ferr);
       await fr.browser.close();
     }
@@ -1714,6 +1908,7 @@ async function main() {
       ok(lay.zoom === 0.5 && Math.abs(lay.ppm - 153.33) < 0.01, 'Handy: Start mit 50 %, iPhone-Maß erkannt', lay);
       await pp.click('#btnMore');
       ok((await pp.textContent('#dialogTitle')) === 'Mehr' && (await pp.locator('#dialogButtons .btn').count()) === 8, 'Handy: Menü mit sieben Einträgen (mit „Bild einfügen" und „Präsentieren") und Abbrechen');
+      ok(await pp.evaluate(() => [...document.querySelectorAll('#dialogButtons .btn')].filter(b => b.classList.contains('locked')).map(b => b.textContent.trim()).join('|')) === 'Präsentieren', 'Handy (kostenlos): im Menü nur „Präsentieren" mit Schloss');
       await pp.click('#dialogButtons .btn >> text=Einstellungen');
       ok(await pp.isVisible('#settingsPanel'), 'Handy: Einstellungen über das Menü erreichbar');
       await pp.click('#settingsPanel .btn >> text=Kurzanleitung');
@@ -1741,4 +1936,7 @@ async function main() {
   if (failed) { console.log('\nFehlgeschlagen:\n  - ' + fails.join('\n  - ')); process.exit(1); }
 }
 
+/* Wächter: hängt ein Schritt (z. B. eine Mutation aus mutate.sh lässt einen Dialog
+   offen, auf den gewartet wird), scheitert der Lauf, statt ewig zu warten. */
+setTimeout(() => { console.log('\nZirkelwerk-Ablauftest: ABBRUCH – Zeitlimit (8 Minuten) überschritten'); process.exit(1); }, 8 * 60 * 1000).unref();
 main().catch(e => { console.error(e); process.exit(1); });

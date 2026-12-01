@@ -26,7 +26,7 @@ this.K = { TAU, DEG, normAng, angDiff, onArc, segSeg, lineCircleT, segArc, circl
   eraseTarget, cutObject, CUT_MIN, labelDirFor, pointMovable, pointMoveEntry,
   IMG, b64Bytes, jpegInfo, jpegFromDataUrl, imgRect, sanitizeObject, encodeObjs,
   hexominos, cubeNets, cubeNonNets, cubeFoldCheck, gridNet, unfoldFaces, bodySolid, BODY_INT,
-  cleanFolder, folderList, sameFolder, makeBackup, isBackup, readBackup, planRestore, cleanResults, mergeResults,
+  cleanFolder, folderList, sameFolder, makeBackup, isBackup, readBackup, planRestore, cleanResults, mergeResults, sheetCounts, limitRestore, keepHintDue, KEEP_HINT,
   LINK_V_TASK, EX_KINDS, EX_GROUPS, EX_TASKS, FIX_KINDS, exFn, exAxes, exGroupOf, checkGeoTask, geoSolutionSteps, PARAB, parabMeta, parabMetaOk, parabInstOf, parabLocal, parabPoint, parabNearestU, parabHit, parabContains, parabStrokePts, INST_ORDER, distToSeg,
   PdfCanvas, pdfRuns, pdfTextWidth, pdfWrap, pdfLayout, pdfCompose, pdfColor, pdfEsc, pdfBytes, PDF_PT, PDF_M, PDF_PAD };`, ctx);
 const K = ctx.K;
@@ -38,6 +38,7 @@ const K = ctx.K;
 const I18N = ctx.I18N;
 
 let passed = 0, failed = 0;
+const KEEP_HINT_OK = K => K.KEEP_HINT.first === 2 && K.KEEP_HINT.gapDays === 30;
 const fails = [];
 function ok(c, name, extra) { if (c) passed++; else { failed++; fails.push(name + (extra !== undefined ? '  → ' + JSON.stringify(extra) : '')); } }
 const near = (x, y, t) => Math.abs(x - y) <= (t || 1e-9);
@@ -1259,6 +1260,43 @@ ok(near(bb2.y0, -10) && bb2.x0 > -7.2 && bb2.x1 < 7.2, 'Bogen über die Spitze: 
   ok(plan.same === 1 && plan.copy.length === 1 && plan.copy[0].id === 'bbb' && plan.add.length === 0, 'Wiederherstellen: gleicher Stand übersprungen, geänderter als Kopie', plan);
   const plan2 = K.planRestore(new Map(), rb.docs);
   ok(plan2.add.length === 2 && plan2.same === 0, 'Leeres Gerät: alles dazu');
+
+  /* 1.0.4: Blattgrenze */
+  const exT = { kind: 'xlen', given: K.EX_TASKS.xlen.random(() => 0.5) };
+  ok(K.sheetCounts({}) && K.sheetCounts({ task: { kind: 'sws' } }) && !K.sheetCounts({ task: exT }) && !K.sheetCounts({ exDemo: true }) &&
+    !K.sheetCounts(null) && K.sheetCounts({ task: null, exDemo: false }), 'Grenze: normale Blätter und Laboraufgaben zählen, Übungen und Vorführungen nicht');
+  const base = { format: 'zirkelwerk', v: 1, objects: [] };
+  ok(K.sanitizeDoc(Object.assign({ exDemo: true }, base), 'a', 1).exDemo === false &&
+    K.sanitizeDoc(Object.assign({ exDemo: true }, base), 'a', 1, { stored: true }).exDemo === true &&
+    K.sanitizeDoc(Object.assign({ exDemo: 'ja' }, base), 'a', 1, { stored: true }).exDemo === false, 'exDemo nur bei gespeicherten eigenen Blättern');
+  const bkx = K.makeBackup([Object.assign({ id: 'demo1', exDemo: true, modified: 5 }, base)], [], {});
+  ok(K.readBackup(JSON.parse(JSON.stringify(bkx))).docs[0].exDemo === false, 'Sicherung: Vorführung wird normales Blatt (zählt)');
+  const mk = (id, modified, extra) => Object.assign({ id, modified }, extra || {});
+  const pl = { add: [mk('a', 10), mk('b', 30), mk('ex', 1, { task: exT }), mk('c', 20)], copy: [mk('k', 99), mk('ex2', 50, { task: exT })], same: 0 };
+  const ids = r => r.take.map(x => x.d.id).join(',');
+  let lr = K.limitRestore(pl, Infinity);
+  ok(ids(lr) === 'a,b,ex,c,k,ex2' && lr.left === 0 && lr.take[4].copy && !lr.take[0].copy, 'Wiederherstellen mit Vollversion: alles, Reihenfolge und Kopie-Kennzeichen bleiben', ids(lr));
+  lr = K.limitRestore(pl, 2);
+  ok(ids(lr) === 'b,ex,c,ex2' && lr.left === 2, 'Ohne Vollversion: neueste Originale bis zur Grenze, Übungen immer', [ids(lr), lr.left]);
+  lr = K.limitRestore(pl, 0);
+  ok(ids(lr) === 'ex,ex2' && lr.left === 4, 'Keine freien Blätter: nur Übungsblätter', [ids(lr), lr.left]);
+  lr = K.limitRestore(pl, 4);
+  ok(ids(lr) === 'a,b,ex,c,k,ex2' && lr.left === 0, 'Originale vor Kopien: Kopie erst, wenn alle Originale drin sind', ids(lr));
+  lr = K.limitRestore(pl, 3);
+  ok(ids(lr) === 'a,b,ex,c,ex2' && lr.left === 1, 'Kopie fällt zuerst weg, obwohl am neuesten', ids(lr));
+  lr = K.limitRestore(pl, -5);
+  ok(lr.left === 4 && ids(lr) === 'ex,ex2', 'Negative Zahl freier Blätter wie 0');
+  lr = K.limitRestore(pl, NaN);
+  ok(lr.left === 4, 'Unsinnige Zahl freier Blätter wie 0 (nie mehr als erlaubt)');
+  lr = K.limitRestore({ add: [], copy: [], same: 3 }, 2);
+  ok(lr.take.length === 0 && lr.left === 0, 'Nichts Neues: nichts zu tun');
+  /* Hinweis „Blätter aufheben?" */
+  const D = 864e5, now = 1e12;
+  ok(!K.keepHintDue(0, 0, now) && !K.keepHintDue(1, 0, now) && K.keepHintDue(2, 0, now) && K.keepHintDue(7, 0, now), 'Hinweis: erst beim zweiten Anlass');
+  ok(!K.keepHintDue(5, now - 29 * D, now) && !K.keepHintDue(5, now - 1, now) && K.keepHintDue(5, now - 30 * D, now) && K.keepHintDue(5, now - 400 * D, now), 'Hinweis: danach höchstens alle 30 Tage');
+  ok(!K.keepHintDue(5, now + 5 * D, now), 'Hinweis: Zeit in der Zukunft (Uhr verstellt) → nicht fällig');
+  ok(K.keepHintDue(5, NaN, now) === true, 'Hinweis: unsinniger Zeitstempel → wie nie gezeigt');
+  ok(KEEP_HINT_OK(K), 'Hinweis: Werte wie besprochen (zweiter Anlass, 30 Tage)');
   const m = K.mergeResults(rb.results, rb.results.concat([Object.assign({}, rb.results[0], { at: 6 })]), 600);
   ok(m.added === 1 && m.list.length === 2, 'Abgaben: Doppelte erkannt, neue ergänzt');
   ok(K.mergeResults([], Array.from({ length: 10 }, (_, i) => Object.assign({}, rb.results[0], { at: i })), 4).list.length === 4, 'Abgaben: Obergrenze, älteste fallen weg');
