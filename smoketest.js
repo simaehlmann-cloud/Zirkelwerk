@@ -204,6 +204,38 @@ async function main() {
       ok(await page.isVisible('#dialog') && near((await objs(page)).find(x => x.label === 'B').x, pB.x), 'Lange drücken ohne Ziehen öffnet B, ohne es zu verschieben');
       await page.keyboard.press('Escape');
 
+      /* 1.0.5 (TestFlight-Rückmeldung): fester Punkt M auf AB – Hinweis statt neuem Punkt */
+      const mM = { x: (pA.x + pB.x) / 2, y: (pA.y + pB.y) / 2 };
+      await page.evaluate(m => addObjects([{ type: 'point', x: m.x, y: m.y, label: 'M', c: '#000' }]), mM);
+      const nFix = (await objs(page)).length;
+      await page.evaluate(([x, y]) => window.__ptr('pen', 43, 'down', x, y), [mM.x, mM.y]);
+      await page.waitForTimeout(600);
+      ok(await page.evaluate(() => window.__zw.G && window.__zw.G.kind === 'held') && (await page.textContent('#toast')).includes('Auswahl-Werkzeug'), 'Fester Punkt lange gedrückt: Hinweis aufs Auswahl-Werkzeug');
+      for (let i = 1; i <= 6; i++) await page.evaluate(([x, y]) => window.__ptr('pen', 43, 'move', x, y), [mM.x + i * 4, mM.y + i * 3]);
+      await page.evaluate(([x, y]) => window.__ptr('pen', 43, 'up', x, y), [mM.x + 24, mM.y + 18]);
+      ok((await objs(page)).length === nFix && near((await objs(page)).find(x => x.label === 'M').x, mM.x) && !(await page.isVisible('#dialog')), 'Fester Punkt: Ziehen danach setzt keinen neuen Punkt');
+      await page.evaluate(([x, y]) => window.__ptr('pen', 44, 'down', x, y), [mM.x, mM.y]);
+      await page.waitForTimeout(600);
+      await page.evaluate(([x, y]) => window.__ptr('pen', 44, 'up', x, y), [mM.x, mM.y]);
+      ok(await page.isVisible('#dialog') && (await page.textContent('#dialogTitle')) === 'Punkt', 'Fester Punkt: lange drücken ohne Ziehen öffnet ihn');
+      ok((await page.textContent('#dialogExtra')).includes('Auswahl-Werkzeug'), 'Punkt-Fenster erklärt das Verschieben');
+      await page.keyboard.press('Escape');
+      /* Touch-Gerät: keine Tastatur von selbst; Tipp auf einen Pfeil schließt sie */
+      await page.evaluate(() => { window.__coarseOld = coarsePointer; coarsePointer = () => true; });
+      await stroke(page, 'pen', [[mM.x, mM.y]]);
+      ok(await page.isVisible('#dialog') && await page.evaluate(() => document.activeElement !== document.getElementById('dialogInput')), 'Touch: Punkt-Fenster ohne Tastatur');
+      await page.focus('#dialogInput');
+      await page.evaluate(() => { const b = document.querySelector('#dialogExtra .labelpos button:not(.mid)'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b.click(); });
+      ok(await page.evaluate(() => document.activeElement !== document.getElementById('dialogInput')), 'Touch: Tipp auf einen Pfeil schließt die Tastatur');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { coarsePointer = () => false; });
+      await stroke(page, 'pen', [[mM.x, mM.y]]);
+      ok(await page.evaluate(() => document.activeElement === document.getElementById('dialogInput')), 'Maus/Tastatur: Namensfeld wie bisher sofort bereit');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { coarsePointer = window.__coarseOld; });
+      await page.click('#btnUndo');
+      ok(!(await objs(page)).some(x => x.label === 'M'), 'M wieder entfernt');
+
       /* Lupe beim Setzen mit dem Finger (Finger zeichnet) */
       await page.evaluate(() => { window.__zw.S.penOnly = 'off'; });
       const nP = mv.filter(x => x.type === 'point').length;

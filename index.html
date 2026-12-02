@@ -1052,6 +1052,7 @@ const i18n = {
     dir0: 'rechts', dir1: 'rechts unten', dir2: 'unten', dir3: 'links unten', dir4: 'links', dir5: 'links oben', dir6: 'oben', dir7: 'rechts oben',
 
     toolHand: 'Hand', toolPencil: 'Bleistift', toolMarker: 'Marker', toolEraser: 'Radierer',
+    msgPointFixed: 'Dieser Punkt hängt an der Konstruktion (Schnittpunkt oder auf einer Linie). Zum Verschieben das Auswahl-Werkzeug nehmen.', dlgPointMove: 'Verschieben: Punkt mit dem Punkt-Werkzeug lange drücken (nur frei gesetzte Punkte) oder mit dem Auswahl-Werkzeug.',
     toolSelect: 'Auswahl', selModeFree: 'Freihand', selModeRect: 'Rechteck', msgSelFree: 'Auswahl: Freihand – Schleife um die Objekte ziehen', msgSelRect: 'Auswahl: Rechteck – Rechteck aufziehen', selImage: 'Als Bild', selDup: 'Duplizieren', selCount: '{n} ausgewählt',
     msgSelNone: 'Nichts ausgewählt – die Objekte müssen ganz innerhalb liegen.',
     selImageTitle: 'Auswahl als Bild', selImageMsg: 'Das Bild geht an das Teilen-Menü – dort „Kopieren“, „Bild sichern“ oder direkt eine App wie Notability wählen.',
@@ -1496,6 +1497,7 @@ const i18n = {
     dir0: 'right', dir1: 'bottom right', dir2: 'below', dir3: 'bottom left', dir4: 'left', dir5: 'top left', dir6: 'above', dir7: 'top right',
 
     toolHand: 'Hand', toolPencil: 'Pencil', toolMarker: 'Marker', toolEraser: 'Eraser',
+    msgPointFixed: 'This point is part of the construction (intersection or on a line). Use the select tool to move it.', dlgPointMove: 'Move: long-press the point with the point tool (freely placed points only) or use the select tool.',
     toolSelect: 'Select', selModeFree: 'Freeform', selModeRect: 'Rectangle', msgSelFree: 'Select: freeform – draw a loop around the objects', msgSelRect: 'Select: rectangle – drag a rectangle', selImage: 'As picture', selDup: 'Duplicate', selCount: '{n} selected',
     msgSelNone: 'Nothing selected – the objects must lie completely inside.',
     selImageTitle: 'Selection as picture', selImageMsg: 'The picture goes to the share menu – choose “Copy”, “Save Image” or an app such as Notability there.',
@@ -6239,7 +6241,7 @@ function linkKey(url) {
 /* =========================================================
    APP – Oberfläche, Eingabe, Speicher
    ========================================================= */
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 const BUNDLE_ID = 'de.zirkelwerk.app';
 const PRODUCT_FULL = 'de.zirkelwerk.app.vollversion';
 const SUPPORT_MAIL = 'smaehlmann.appdev@gmail.com';
@@ -6816,6 +6818,7 @@ function renderOver() {
   const si = selImage();
   if (si) drawImageFrame(ctx, si, k);
   if (selIds.length || (G && G.kind === 'marq')) drawSelFrame(ctx, k);
+  if (G && G.kind === 'pmove') drawMoveRing(ctx, k, G.to);
   drawLaser(ctx);
 }
 
@@ -6823,6 +6826,13 @@ function renderOver() {
    die Stelle, um die es geht. Zeigt das Blatt doppelt vergrößert über dem
    Finger, in der Mitte ein Fadenkreuz an der Stelle, wo der Punkt landet. */
 const LOUPE = { r: 56, mag: 2, gap: 92 };
+/* Punkt wird verschoben: blauer Ring – auch mit dem Pencil sichtbar (die Lupe gibt es nur für den Finger) */
+function drawMoveRing(ctx, k, at) {
+  ctx.save();
+  ctx.strokeStyle = '#2a6fdb'; ctx.fillStyle = 'rgba(42, 111, 219, 0.14)'; ctx.lineWidth = 2.5 / k;
+  ctx.beginPath(); ctx.arc(at.x, at.y, 14 / k, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
 function drawLoupe(ctx, at) {
   const s = w2s(at.x, at.y), R = LOUPE.r;
   let cx = s.x, cy = s.y - LOUPE.gap;
@@ -7484,6 +7494,7 @@ function moveGesture(p) {
       if (G.moved && G.holdTimer) { clearTimeout(G.holdTimer); G.holdTimer = null; }
       G.pos = pointPos(w, G); G.snapShow = G.pos.kind !== 'free' ? G.pos : null; break;
     case 'pmove': movePointMove(w); break;
+    case 'held': if (!G.dragged && dist(p.x, p.y, G.start.x, G.start.y) > 6) G.dragged = true; break;
     case 'move': moveInst(w); break;
     case 'rot1': rotInst(w); break;
     case 'cneedle': moveNeedle(w); break;
@@ -7503,6 +7514,8 @@ function endGesture(p) {
     case 'erase': finishErase(g); break;
     case 'point': clearTimeout(g.holdTimer); finishPoint(g); break;
     case 'pmove': finishPointMove(g); break;
+    /* Fester Punkt: Loslassen ohne Ziehen öffnet ihn wie Antippen, Ziehen tut nichts */
+    case 'held': if (!g.dragged && indexById(doc.objects, g.p.id) >= 0) openPointDialog(g.p); break;
     case 'text': if (!g.moved) textTap(g.w); break;
     case 'tmove': finishTextMove(g); break;
     case 'pan':
@@ -8306,9 +8319,16 @@ function beginPoint(base, w, eh) {
   G.snapShow = G.pos.kind !== 'free' ? G.pos : null;
   /* Langes Drücken auf einen frei gesetzten Punkt: verschieben */
   const p = existingPointAt(G);
-  if (p && pointMovable(doc.objects, p)) {
-    const g = G;
-    g.holdTimer = setTimeout(() => { if (G === g && !g.moved) beginPointMove(g, p); }, POINT_HOLD_MS);
+  if (p) {
+    const g = G, free = pointMovable(doc.objects, p);
+    /* Punkt hängt an der Konstruktion (Schnittpunkt, auf Linie/Kreis/Achse): Hinweis statt
+       stillem Nichtstun – und der Druck ist verbraucht, sonst setzte ein anschließendes
+       Ziehen einen neuen Punkt (Rückmeldung TestFlight 1.0.5) */
+    g.holdTimer = setTimeout(() => {
+      if (G !== g || g.moved) return;
+      if (free) beginPointMove(g, p);
+      else { G = Object.assign({}, g, { kind: 'held', moved: true, p, dragged: false }); notify(t('msgPointFixed')); requestRender(false); }
+    }, POINT_HOLD_MS);
   }
 }
 const POINT_HOLD_MS = 450;
@@ -8661,9 +8681,12 @@ async function openPointDialog(o) {
   const cap = document.createElement('div');
   cap.className = 'hint'; cap.style.marginBottom = '8px';
   cap.textContent = t('dlgPointPos');
-  extra.append(cap, grid);
+  const mv = document.createElement('div');
+  mv.className = 'hint'; mv.style.marginTop = '10px';
+  mv.textContent = t('dlgPointMove');
+  extra.append(cap, grid, mv);
   const r = await openDialog({
-    title: t('dlgPointTitle'), input: { value: o.label, placeholder: t('phLabel'), maxLength: 12 },
+    title: t('dlgPointTitle'), input: { value: o.label, placeholder: t('phLabel'), maxLength: 12, noFocus: true },
     extra, returnInput: true,
     buttons: [{ label: t('btnDelete'), value: '__del', kind: 'danger' }, { label: t('btnCancel'), value: null }, { label: t('btnOk'), value: 'ok', kind: 'primary' }]
   });
@@ -9530,12 +9553,24 @@ function openDialog(cfg) {
       bar.appendChild(el);
     });
     openPanel('dialog');
-    if (cfg.input) { inp.focus(); try { inp.select(); } catch (e) { /* egal */ } }
+    /* noFocus: auf Touch-Geräten keine Tastatur von selbst – sie verdeckte sonst Pfeile und Knöpfe */
+    if (cfg.input && !(cfg.input.noFocus && coarsePointer())) { inp.focus(); try { inp.select(); } catch (e) { /* egal */ } }
   });
+}
+function coarsePointer() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
+/* Tipp im Dialog außerhalb eines Eingabefelds schließt die Tastatur (iOS lässt sie sonst stehen) */
+function dialogBlurOutside(e) {
+  const a = document.activeElement;
+  if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  if (e.target === a || (e.target.closest && e.target.closest('input, textarea, select, label'))) return;
+  a.blur();
 }
 function finishDialog(value) {
   const r = dialogResolve, cfg = dialogCfg;
   dialogResolve = null; dialogCfg = null;
+  /* Fokus lösen, bevor das Fenster verschwindet – sonst bleibt die iOS-Tastatur stehen */
+  const fa = document.activeElement;
+  if (fa && fa !== document.body && fa.blur && document.getElementById('dialog').contains(fa)) fa.blur();
   closePanel('dialog');
   if (!r) return;
   if (value === null) return r(null);
@@ -11934,6 +11969,7 @@ async function init() {
   document.addEventListener('focusout', () => setTimeout(fitToKeyboard, 120));
   if (window.ResizeObserver) new ResizeObserver(() => resizeStage()).observe(st);
   window.addEventListener('keydown', onKey);
+  document.getElementById('dialog').addEventListener('pointerdown', dialogBlurOutside);
   document.getElementById('importInput').addEventListener('change', onImportFile);
   document.getElementById('imageInput').addEventListener('change', onImageFile);
   if (window.matchMedia) {

@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.0.5 – Auswahl, Als Bild, Koordinatensystem (Dezember 2026)
+## 1.0.6 – Auswahl, Als Bild, Koordinatensystem (Dezember 2026; 1.0.5 war nur in TestFlight)
 
 - **Auswahl-Werkzeug** (neu in der Werkzeugleiste, kostenlos): Eine Schleife um die Objekte
   ziehen (Freihand, wie in Notability) wählt alles, was ganz darin liegt. Das Werkzeug ein zweites
@@ -19,6 +19,14 @@
   Als neues Blatt oder ins aktuelle Blatt (liegt dann unter der Zeichnung). Die Striche liegen auf
   dem Karo, an den Achsen rasten Punkte ein. Beschriftung je nach Platz an jedem, jedem 2. oder 5.
   Strich. In der Konstruktionsbeschreibung: „Gegeben ist ein Koordinatensystem.“
+- **Punkte (Rückmeldung aus TestFlight):** Langes Drücken auf einen Punkt, der an der Konstruktion
+  hängt (Schnittpunkt, auf Linie, Kreis oder Achse), erklärt jetzt, dass er sich mit dem
+  Auswahl-Werkzeug verschieben lässt – vorher passierte nichts, und weiteres Ziehen setzte einen
+  neuen Punkt. Beim Verschieben ist der Punkt blau umringt, auch mit dem Pencil
+- **Tastatur:** Im Punkt-Fenster springt sie auf iPad und iPhone nicht mehr von selbst auf (erst
+  beim Tippen ins Namensfeld); ein Tipp daneben, z. B. auf die Pfeile der Beschriftung, schließt
+  sie. Beim Schließen eines Fensters verschwindet sie zuverlässig. Das Punkt-Fenster sagt, wie
+  man Punkte verschiebt
 
 ## 1.0.4 – Vollversion sichtbarer, Blattgrenze der kostenlosen Fassung (Dezember 2026)
 

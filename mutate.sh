@@ -34,9 +34,9 @@ PY
 
 pruefe "Übersetzung fehlt"          validate.js index.html "toolEraser: 'Eraser'," ""
 pruefe "Platzhalter verschieden"    validate.js index.html "defaultSheetName: 'Sheet {n}'" "defaultSheetName: 'Sheet'"
-pruefe "Version auseinander"        validate.js config.xml 'version="1.0.5"' 'version="1.0.6"'
-pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10005"' 'android-versionCode="10006"'
-pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.5" "zirkelwerk-1.0.4"
+pruefe "Version auseinander"        validate.js config.xml 'version="1.0.6"' 'version="1.0.7"'
+pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10006"' 'android-versionCode="10007"'
+pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.6" "zirkelwerk-1.0.5"
 pruefe "Rechtstext ohne docs/"      validate.js datenschutz.html "Stand: Oktober 2026" "Stand: November 2026"
 pruefe "Unbekanntes Symbol"         validate.js index.html 'data-icon="ruler"' 'data-icon="lineal"'
 pruefe "Handler fehlt"              validate.js index.html "onclick=\"openHelp()\"" "onclick=\"openHilfe()\""
@@ -95,7 +95,7 @@ pruefe "Herkunft ungeprüft"          coretest.js index.html "/^[0-9a-z]{1,13}$/
 pruefe "Zahlen stehen kopf"          coretest.js index.html "function textFlip(rot) { return Math.cos(rot) < -1e-9; }" "function textFlip(rot) { return false; }"
 pruefe "iPhone-Maß falsch"           coretest.js index.html "'390x844': 460 / 3, '393x852': 460 / 3," "'390x844': 460 / 3, '393x852': 326 / 2,"
 pruefe "XR und XS Max verwechselt"   coretest.js index.html "dpr >= 3 ? 458 / 3 : 326 / 2" "458 / 3"
-pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.5" "Stand 1.0.4"
+pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.6" "Stand 1.0.5"
 pruefe "Diagnose: Skala übersehen"  coretest.js index.html "if (near(got, 180 - want, T) && Math.abs(want - 90) > 4) return { why: 'scale' };" ""
 pruefe "Diagnose: Tausch übersehen"  coretest.js index.html "if (near(got, g[o], T) && near(meas[o], want, T)) return { why: 'swap', other: o };" ""
 pruefe "Hilfe: Spiegelung ignoriert" coretest.js index.html "for (const flip of [1, -1])" "for (const flip of [1])"
@@ -241,6 +241,10 @@ pruefe "Freihand: berührt genügt"         coretest.js index.html "    if (!ins
 pruefe "Freihand: Ende nicht geprüft"     coretest.js index.html "      out.push(o.pts[o.pts.length - 2], o.pts[o.pts.length - 1]);
       break;" "      break;"
 pruefe "Freihand: kein Umschalten"        smoketest.js index.html "  if (tool === 'select' && S.tool === 'select' && !G) {" "  if (false) {"
+pruefe "Fester Punkt: stilles Nichtstun"  smoketest.js index.html "      else { G = Object.assign({}, g, { kind: 'held', moved: true, p, dragged: false }); notify(t('msgPointFixed')); requestRender(false); }" ""
+pruefe "Touch: Tastatur springt auf"     smoketest.js index.html "    if (cfg.input && !(cfg.input.noFocus && coarsePointer())) {" "    if (cfg.input) {"
+pruefe "Touch: Tastatur bleibt stehen"   smoketest.js index.html "  if (e.target === a || (e.target.closest && e.target.closest('input, textarea, select, label'))) return;
+  a.blur();" "  if (e.target === a || (e.target.closest && e.target.closest('input, textarea, select, label'))) return;"
 pruefe "Koordinatensystem: ohne Schloss"  smoketest.js index.html "  if (!canUseAxes()) return showPaywall('axes');" ""
 pruefe "Koordinatensystem: 0 fehlt erlaubt" coretest.js index.html "  if (s.x0 > 0 || s.x1 < 0 || s.y0 > 0 || s.y1 < 0) return 'zero';" ""
 pruefe "Koordinatensystem: ax geht verloren" coretest.js index.html "clean.m = Object.assign(clean.m || {}, o.m.ax === true ? { giv: true, ax: true } : { giv: true });" "clean.m = Object.assign(clean.m || {}, { giv: true });"

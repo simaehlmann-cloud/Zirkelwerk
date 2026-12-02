@@ -1,4 +1,4 @@
-# Zirkelwerk – Projektwissen, Stand 1.0.5 (Auswahl, Als Bild, Koordinatensystem)
+# Zirkelwerk – Projektwissen, Stand 1.0.6 (Auswahl, Als Bild, Koordinatensystem)
 
 ## Entscheidungen
 
@@ -477,7 +477,7 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
 - Ablauftest: Wächter 8 Minuten; Funktionen, die eine Paywall öffnen können, nur anstoßen und
   mit Zeitlimit auf den Zustand warten – sonst hängt eine Mutation, statt zu scheitern.
 
-## 1.0.5 – Auswahl, Als Bild, Koordinatensystem
+## 1.0.6 – Auswahl, Als Bild, Koordinatensystem (1.0.5 nur TestFlight)
 
 - Anlass: Wunsch einer Lehrkraft (Gymnasium) – Gezeichnetes markieren und verschieben, Bereich als
   Bild z. B. in Notability, Vorlage mit skalierbarem Koordinatensystem.
@@ -525,6 +525,13 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
   Blattgrenze, Ursprung (0|0), Ansicht eingepasst) oder „In dieses Blatt“ (`axesInsertHere`: als
   `ins` an Index 0 → unter der Zeichnung und erster Beschreibungsschritt; Ursprung auf Karoecke,
   verkleinert die Ansicht nur, wenn nötig).
+- **TestFlight-Rückmeldung (Pencil):** Langes Drücken auf nicht verschiebbaren Punkt
+  (`pointMovable` falsch) → Geste `held` (Hinweis `msgPointFixed`, Ziehen tut nichts, Loslassen
+  ohne Ziehen öffnet den Punkt); vorher setzte das anschließende Ziehen einen neuen Punkt.
+  `drawMoveRing` beim Verschieben (Lupe gibt es nur für den Finger). Dialog: `input.noFocus` +
+  `coarsePointer()` (nur `pointer: coarse`, nicht any-pointer) → keine Tastatur von selbst im
+  Punkt-Fenster; `dialogBlurOutside` (pointerdown im Dialog außerhalb von Feldern) und Blur in
+  `finishDialog` gegen stehenbleibende iOS-Tastatur. Hinweiszeile `dlgPointMove`.
 - Parabelschablone hat weiter 1 cm Einheit – passt nur bei Strichabstand 1 cm und Wert 1.
 - Auf Gerät prüfen: Teilen-Blatt mit PNG (iPad-Popover, „Kopieren“, Notability), Speicher bei
   großen Auswahlen auf älteren iPads, Auswahl mit Pencil und Finger, Formular mit Tastatur iPhone.
