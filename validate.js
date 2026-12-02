@@ -90,6 +90,8 @@ if (packs) {
     for (const x of js.matchAll(/\bk: 'ex_([A-Za-z]+)'/g)) { used.add('chk_ex_' + x[1]); used.add('res_ex_' + x[1]); }
     for (const x of js.matchAll(/\.why = 'ex_([A-Za-z]+)'/g)) { used.add('why_ex_' + x[1]); used.add('res_ex_' + x[1]); }
     for (const x of js.matchAll(/\['ex_([A-Za-z]+)'\]/g)) used.add('note_ex_' + x[1]); }
+  /* Koordinatensystem (1.0.5): Fehlermeldung axesErr_… zu jedem Rückgabewert von axesSpecError */
+  { const m = js.match(/function axesSpecError[\s\S]*?\n\}/); if (m) for (const x of m[0].matchAll(/return '([a-z]+)'/g)) used.add('axesErr_' + x[1]); }
   for (const k of ['msk', 'wh', 'lot', 'senk', 'par']) used.add('chk_g_none_' + k);
   for (const m of js.matchAll(/\.why = '([A-Za-z]+)'/g)) used.add('why_' + m[1]);
   for (const k of listOf('SAY_KEYS')) { used.add('d_say_' + k); used.add('s_say_' + k); }

@@ -1,4 +1,4 @@
-# Zirkelwerk – Projektwissen, Stand 1.0.4 (Vollversion sichtbarer, Blattgrenze dicht)
+# Zirkelwerk – Projektwissen, Stand 1.0.5 (Auswahl, Als Bild, Koordinatensystem)
 
 ## Entscheidungen
 
@@ -476,6 +476,58 @@ CI: Node 22, Playwright 1.63.0 für den Ablauftest.
 - Zu entscheiden: QR-Blätter/-Aufgaben zählen nach dem Öffnen mit (3c sagt „zählen nicht“).
 - Ablauftest: Wächter 8 Minuten; Funktionen, die eine Paywall öffnen können, nur anstoßen und
   mit Zeitlimit auf den Zustand warten – sonst hängt eine Mutation, statt zu scheitern.
+
+## 1.0.5 – Auswahl, Als Bild, Koordinatensystem
+
+- Anlass: Wunsch einer Lehrkraft (Gymnasium) – Gezeichnetes markieren und verschieben, Bereich als
+  Bild z. B. in Notability, Vorlage mit skalierbarem Koordinatensystem.
+- **Entscheidungen:** Auswählen/Verschieben/Duplizieren/Löschen kostenlos (Werkzeug), „Als Bild“
+  (`canExportImage`) und Koordinatensystem (`canUseAxes`) Vollversion. Achsen getrennt einteilbar.
+- **Werkzeug `select`** (in `ENUMS.tool`, Knopf nach dem Radierer). Kern: `normRect`,
+  `selectableObj` (mit Aufgabe: `m.giv`/`m.plan` fest), `objectInRect` (Umriss `boundsOf` ganz im
+  Rechteck, Toleranz 1 mm), `selectInRect`, `translateObject` (Kopie; Parabel-`m.p` wandert mit),
+  `moveSelectionEntry` (ein `mod`; Bogen mit `rs` „taken“ → `set`, wenn |AB| ≠ r danach – auch
+  nicht ausgewählte Bögen), `duplicateObjects` (ohne Kennung).
+- **Freihand (Standard, wie „Freeform“ in Notability)** – Wunsch von F. Dirmeier: `S.selMode`
+  'free' | 'rect' (Einstellung, `ENUMS`), zweites Antippen des Werkzeugs schaltet um (Hinweis
+  `msgSelFree`/`msgSelRect`, Symbol `lasso`/`select` über `updateSelModeIcon`, auch in
+  `applyLanguage` für das aria-label). Kern: `insidePoly` (gerade/ungerade, auch nicht konvex),
+  `nearPolyEdge`, `objectSamples` (Punkte alle 1 mm, höchstens 400; Strich ausgedünnt + Ende;
+  Text/Bild: vier Ecken), `objectInPoly` (alle Prüfpunkte drin oder ≤ tol am Rand),
+  `selectInPoly` (Vorfilter über den Umriss der Schleife; < 3 Punkte → nichts). Schleife ist
+  offen erlaubt (Ende ↔ Anfang). Geste `marq` mit `free`/`path` (Punkte ab 1,5 Bildschirmpunkten,
+  über 4000 ausgedünnt), Zeichnung gefüllt und gestrichelt.
+- App: `selIds`/`selSet`, `setSelection`, `pruneSelection` (in `contentChanged`), Leiste `#selBar`
+  (Zahl, Als Bild, Duplizieren, Löschen, Fertig; breit wie `#taskBar`, Zahl unter 500 px aus).
+  Gesten `marq` (Rechteck; ohne Bewegung = Antippen → `eraseTarget` über wählbare Objekte) und
+  `smove` (im Rahmen `inSelBox`, mind. 44 pt Greiffläche; live ersetzt, Abbruch stellt her).
+  Reihenfolge in `startGesture`: Bild-Bearbeitung → Zirkel → Gerätekörper → Auswahlrahmen (auch
+  Finger im Stift-Modus) → Finger = Blatt (Tipp wählt, `fingerTap`) → Rechteck.
+  Einrasten beim Verschieben: erster Punkt bzw. erstes Streckenende der Auswahl auf Fangpunkte der
+  übrigen Objekte (bis 3000), sonst Karoecke (halbe Fangweite). Zirkel-`pid` in verschobenem Punkt
+  → gelöscht. Hervorhebung über `drawObjects(..., selSet)`, Rahmen und Griff in `drawSelFrame`.
+  Aufheben: anderes Werkzeug, Escape, Fertig, Blattwechsel, Wiedergabe; Entf/Rücktaste löscht.
+- **Als Bild:** `selectionCanvas(objs, grid)` – 12 px/mm, höchstens 4096 px je Seite und 16 Mio.
+  Pixel (iOS-Grenze), Rand 3 mm + Strichbreite + Platz für Beschriftung; Karo im Weltraster oder
+  durchsichtig. Bilder vorher laden (`imagesReady`). Ausgabe über `deliverFile` (Teilen-Blatt:
+  „Kopieren“, „Bild sichern“, Notability). Browser: `navigator.clipboard.write` mit Promise im
+  `ClipboardItem` (Safari), sonst Download. Bewusst kein Zwischenablage-Versuch in Cordova.
+- **Koordinatensystem:** Kern `axesSpecError` (num, step, order, zero, ticks ≤ 200, long ≤ 2 m;
+  Strichabstand nur `AXES_MM` 5/10/20 mm → Striche auf dem Karo), `axesNum` (Stellen wie die
+  Einteilung, „−“), `axesObjects(s, ox, oy, lang)` – Strecken (via ruler) und Texte, alle
+  `m = {giv, ax}`; beschriftet wird jeder 1./2./5./10. … Strich, je nach Platz. `withGiv` und
+  Text-Bereinigung behalten `ax`; QR-Links tragen es mit (ältere Apps: „Ausgangsfigur“).
+  Beschreibung: aufeinanderfolgende `giv` mit gleichem `ax` = ein Schritt `given` mit `st.ax` →
+  `d_axes`/`s_axes`. Auf freien Blättern sind die Achsen wähl- und verschiebbar.
+- Dialog (`openAxesDialog`, „Meine Blätter → Koordinatensystem“, Schloss über `LOCKED_BUTTONS`):
+  Formular in `dialogExtra`, Fehler → Hinweis und Dialog erneut mit den getippten Werten
+  (`axesRawForm`), letzte Werte in `axesLast` (Sitzung). „Neues Blatt“ (`axesNewSheet`, prüft die
+  Blattgrenze, Ursprung (0|0), Ansicht eingepasst) oder „In dieses Blatt“ (`axesInsertHere`: als
+  `ins` an Index 0 → unter der Zeichnung und erster Beschreibungsschritt; Ursprung auf Karoecke,
+  verkleinert die Ansicht nur, wenn nötig).
+- Parabelschablone hat weiter 1 cm Einheit – passt nur bei Strichabstand 1 cm und Wert 1.
+- Auf Gerät prüfen: Teilen-Blatt mit PNG (iPad-Popover, „Kopieren“, Notability), Speicher bei
+  großen Auswahlen auf älteren iPads, Auswahl mit Pencil und Finger, Formular mit Tastatur iPhone.
 
 ## Offen
 

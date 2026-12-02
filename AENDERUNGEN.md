@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.0.5 – Auswahl, Als Bild, Koordinatensystem (Dezember 2026)
+
+- **Auswahl-Werkzeug** (neu in der Werkzeugleiste, kostenlos): Eine Schleife um die Objekte
+  ziehen (Freihand, wie in Notability) wählt alles, was ganz darin liegt. Das Werkzeug ein zweites
+  Mal antippen schaltet auf Rechteck um und zurück. Antippen wählt ein einzelnes Objekt.
+  Ausgewähltes ist farbig markiert und blau umrahmt
+  - In den Rahmen greifen und ziehen verschiebt die Auswahl – rastet mit einem Punkt an anderen
+    Punkten und Schnittpunkten oder an den Karoecken ein; ein Schritt zum Rückgängigmachen
+  - Leiste oben: Duplizieren, Löschen, Fertig (auch Entf-Taste bzw. Escape)
+  - Mit dem Stift wählen, mit dem Finger im Rahmen verschieben; daneben bewegt der Finger wie
+    gewohnt das Blatt
+  - Auf Aufgaben- und Übungsblättern bleibt die Ausgangsfigur fest
+- **Als Bild** (Vollversion): Die Auswahl als Bild in Druckqualität, mit Karo oder durchsichtig –
+  über das Teilen-Menü kopieren, sichern oder direkt an Notability, GoodNotes usw. geben
+- **Koordinatensystem** (Vollversion, unter „Meine Blätter“): Bereich, Wert je Strich und
+  Strichabstand (0,5 / 1 / 2 cm) für jede Achse getrennt, eigene Achsennamen (z. B. „Kosten in €“).
+  Als neues Blatt oder ins aktuelle Blatt (liegt dann unter der Zeichnung). Die Striche liegen auf
+  dem Karo, an den Achsen rasten Punkte ein. Beschriftung je nach Platz an jedem, jedem 2. oder 5.
+  Strich. In der Konstruktionsbeschreibung: „Gegeben ist ein Koordinatensystem.“
+
 ## 1.0.4 – Vollversion sichtbarer, Blattgrenze der kostenlosen Fassung (Dezember 2026)
 
 - **Schloss an den Funktionen der Vollversion** (nur in der kostenlosen Fassung): Präsentieren in

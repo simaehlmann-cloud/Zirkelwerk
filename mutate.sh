@@ -34,9 +34,9 @@ PY
 
 pruefe "Übersetzung fehlt"          validate.js index.html "toolEraser: 'Eraser'," ""
 pruefe "Platzhalter verschieden"    validate.js index.html "defaultSheetName: 'Sheet {n}'" "defaultSheetName: 'Sheet'"
-pruefe "Version auseinander"        validate.js config.xml 'version="1.0.4"' 'version="1.0.5"'
-pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10004"' 'android-versionCode="10005"'
-pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.4" "zirkelwerk-1.0.3"
+pruefe "Version auseinander"        validate.js config.xml 'version="1.0.5"' 'version="1.0.6"'
+pruefe "versionCode falsch"         validate.js config.xml 'android-versionCode="10005"' 'android-versionCode="10006"'
+pruefe "Cache-Name veraltet"        validate.js sw.js "zirkelwerk-1.0.5" "zirkelwerk-1.0.4"
 pruefe "Rechtstext ohne docs/"      validate.js datenschutz.html "Stand: Oktober 2026" "Stand: November 2026"
 pruefe "Unbekanntes Symbol"         validate.js index.html 'data-icon="ruler"' 'data-icon="lineal"'
 pruefe "Handler fehlt"              validate.js index.html "onclick=\"openHelp()\"" "onclick=\"openHilfe()\""
@@ -95,7 +95,7 @@ pruefe "Herkunft ungeprüft"          coretest.js index.html "/^[0-9a-z]{1,13}$/
 pruefe "Zahlen stehen kopf"          coretest.js index.html "function textFlip(rot) { return Math.cos(rot) < -1e-9; }" "function textFlip(rot) { return false; }"
 pruefe "iPhone-Maß falsch"           coretest.js index.html "'390x844': 460 / 3, '393x852': 460 / 3," "'390x844': 460 / 3, '393x852': 326 / 2,"
 pruefe "XR und XS Max verwechselt"   coretest.js index.html "dpr >= 3 ? 458 / 3 : 326 / 2" "458 / 3"
-pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.4" "Stand 1.0.3"
+pruefe "Projektwissen veraltet"     validate.js PROJEKTWISSEN.md "Stand 1.0.5" "Stand 1.0.4"
 pruefe "Diagnose: Skala übersehen"  coretest.js index.html "if (near(got, 180 - want, T) && Math.abs(want - 90) > 4) return { why: 'scale' };" ""
 pruefe "Diagnose: Tausch übersehen"  coretest.js index.html "if (near(got, g[o], T) && near(meas[o], want, T)) return { why: 'swap', other: o };" ""
 pruefe "Hilfe: Spiegelung ignoriert" coretest.js index.html "for (const flip of [1, -1])" "for (const flip of [1])"
@@ -222,6 +222,31 @@ pruefe "Hinweis: auch mit Vollversion"    smoketest.js index.html "  if (!LIMITS
   S.keepHintN" "  S.keepHintN"
 pruefe "Hinweis: jedes Mini-Blatt zählt"  smoketest.js index.html "else if (n === 0 && peakObjects >= KEEP_PEAK)" "else if (n === 0)"
 pruefe "Hinweis: Löschen zählt nicht"     smoketest.js index.html "  if (sheetCounts(src) && src.objects && src.objects.length) keepHintEvent();" ""
+# 1.0.5: Auswahl, Als Bild, Koordinatensystem
+pruefe "Auswahl: Ausgangsfigur wählbar"   coretest.js index.html "function selectableObj(o, hasTask) { return !(hasTask && o.m && (o.m.giv || o.m.plan)); }" "function selectableObj(o, hasTask) { return true; }"
+pruefe "Auswahl: berührt statt umschließt" coretest.js index.html "  return !!b && b.x0 >= r.x0 - tol && b.x1 <= r.x1 + tol && b.y0 >= r.y0 - tol && b.y1 <= r.y1 + tol;" "  return !!b && b.x1 >= r.x0 - tol && b.x0 <= r.x1 + tol && b.y1 >= r.y0 - tol && b.y0 <= r.y1 + tol;"
+pruefe "Auswahl: Abgreifen bleibt falsch" coretest.js index.html "Math.abs(dist(a.x, a.y, b.x, b.y) - cur.r) <= 1e-6) continue;" ") continue;"
+pruefe "Auswahl: Parabelscheitel bleibt"  coretest.js index.html "  if (n.m && n.m.via === 'parab' && Array.isArray(n.m.p)) n.m.p" "  if (false) n.m.p"
+pruefe "Auswahl: Original verändert"      coretest.js index.html "    case 'stroke': n.pts = o.pts.map((v, i) => v + (i % 2 ? dy : dx)); break;" "    case 'stroke': for (let i = 0; i < o.pts.length; i++) o.pts[i] += i % 2 ? dy : dx; break;"
+pruefe "Auswahl: rastet nicht ein"        smoketest.js index.html "  if (hit) { G.snapShow = hit; return { x: hit.x - G.anchor.x, y: hit.y - G.anchor.y }; }" ""
+pruefe "Auswahl: Finger verschiebt nicht" smoketest.js index.html "  if (tool === 'select' && selIds.length && inSelBox(p, ptype)) return beginSelMove(base, w);" ""
+pruefe "Auswahl: bleibt nach Werkzeugwechsel" smoketest.js index.html "  if (tool !== 'select') clearSelection();" ""
+pruefe "Als Bild: ohne Schloss"           smoketest.js index.html "  if (!canExportImage()) return showPaywall('image');" ""
+pruefe "Freihand: nur konvex"             coretest.js index.html "x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;" "x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = true;"
+pruefe "Freihand: berührt genügt"         coretest.js index.html "    if (!insidePoly(poly, sm[i], sm[i + 1]) && !nearPolyEdge(poly, sm[i], sm[i + 1], tol)) return false;
+  }
+  return true;" "    if (insidePoly(poly, sm[i], sm[i + 1])) return true;
+  }
+  return false;"
+pruefe "Freihand: Ende nicht geprüft"     coretest.js index.html "      out.push(o.pts[o.pts.length - 2], o.pts[o.pts.length - 1]);
+      break;" "      break;"
+pruefe "Freihand: kein Umschalten"        smoketest.js index.html "  if (tool === 'select' && S.tool === 'select' && !G) {" "  if (false) {"
+pruefe "Koordinatensystem: ohne Schloss"  smoketest.js index.html "  if (!canUseAxes()) return showPaywall('axes');" ""
+pruefe "Koordinatensystem: 0 fehlt erlaubt" coretest.js index.html "  if (s.x0 > 0 || s.x1 < 0 || s.y0 > 0 || s.y1 < 0) return 'zero';" ""
+pruefe "Koordinatensystem: ax geht verloren" coretest.js index.html "clean.m = Object.assign(clean.m || {}, o.m.ax === true ? { giv: true, ax: true } : { giv: true });" "clean.m = Object.assign(clean.m || {}, { giv: true });"
+pruefe "Koordinatensystem: hinten angefügt" smoketest.js index.html "obj: Object.assign({ id: 'o' + (doc.seq++) }, o), index: i }))" "obj: Object.assign({ id: 'o' + (doc.seq++) }, o), index: doc.objects.length + i }))"
+pruefe "Koordinatensystem: Achse konstruiert" coretest.js index.html "    if (!isGeo(g) || (g.m && g.m.ax)) return;" "    if (!isGeo(g)) return;"
+pruefe "Koordinatensystem: Fehlertext fehlt" validate.js index.html "    axesErr_long: 'Die Achse würde länger als 2 m." "    axesErr_lang: 'Die Achse würde länger als 2 m."
 echo ""
 echo "Gegenprobe: $erkannt von $gesamt Mutationen erkannt."
 if [ ${#blind[@]} -gt 0 ]; then printf '  blind: %s\n' "${blind[@]}"; exit 1; fi

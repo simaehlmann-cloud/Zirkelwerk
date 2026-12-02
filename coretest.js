@@ -28,6 +28,7 @@ this.K = { TAU, DEG, normAng, angDiff, onArc, segSeg, lineCircleT, segArc, circl
   hexominos, cubeNets, cubeNonNets, cubeFoldCheck, gridNet, unfoldFaces, bodySolid, BODY_INT,
   cleanFolder, folderList, sameFolder, makeBackup, isBackup, readBackup, planRestore, cleanResults, mergeResults, sheetCounts, limitRestore, keepHintDue, KEEP_HINT,
   LINK_V_TASK, EX_KINDS, EX_GROUPS, EX_TASKS, FIX_KINDS, exFn, exAxes, exGroupOf, checkGeoTask, geoSolutionSteps, PARAB, parabMeta, parabMetaOk, parabInstOf, parabLocal, parabPoint, parabNearestU, parabHit, parabContains, parabStrokePts, INST_ORDER, distToSeg,
+  insidePoly, objectInPoly, selectInPoly, objectSamples, normRect, selectableObj, objectInRect, selectInRect, translateObject, moveSelectionEntry, duplicateObjects, axesSpecError, axesNum, axesObjects, AXES_DEFAULT, AXES_MM, linkForSheet,
   PdfCanvas, pdfRuns, pdfTextWidth, pdfWrap, pdfLayout, pdfCompose, pdfColor, pdfEsc, pdfBytes, PDF_PT, PDF_M, PDF_PAD };`, ctx);
 const K = ctx.K;
 /* Sprachpakete für die Beschreibung */
@@ -1591,6 +1592,124 @@ ok(near(bb2.y0, -10) && bb2.x0 > -7.2 && bb2.x1 < 7.2, 'Bogen über die Spitze: 
   /* Senkrechte: wie die Grundkonstruktion */
   g = K.EX_TASKS.xsenk.random(rng);
   ok(JSON.stringify(K.checkTask({ kind: 'xsenk', given: g }, [])) === JSON.stringify(K.checkTask({ kind: 'senk', given: g }, [])), 'Senkrechte-Übung prüft wie die Grundkonstruktion');
+}
+
+/* ---------- Auswahl und Verschieben (1.0.5) ---------- */
+{
+  const objs = [
+    { id: 'p1', type: 'point', x: 10, y: 10, label: 'A', c: '#000' },
+    { id: 'p2', type: 'point', x: 40, y: 10, label: 'B', c: '#000' },
+    { id: 's1', type: 'segment', x1: 10, y1: 10, x2: 40, y2: 10, c: '#000', w: 0.5, al: 1, m: { via: 'ruler' } },
+    { id: 'a1', type: 'arc', cx: 10, cy: 10, r: 30, a0: -0.3, sweep: 0.6, c: '#00f', w: 0.5, al: 1, m: { rs: { t: 'taken', p: ['p1', 'p2'] } } },
+    { id: 'k1', type: 'stroke', pts: [0, 50, 5, 55, 10, 50], c: '#000', w: 0.5, al: 1 },
+    { id: 't1', type: 'text', x: 60, y: 60, text: 'Hallo', size: 5, c: '#000' },
+    { id: 'g1', type: 'segment', x1: -50, y1: 0, x2: 50, y2: 0, c: '#000', w: 0.5, al: 1, m: { via: 'ruler', giv: true } },
+    { id: 'l1', type: 'segment', x1: 0, y1: 8, x2: 100, y2: 8, c: '#000', w: 0.5, al: 1 }
+  ];
+  const r = K.normRect(P(45, 15), P(5, 5));
+  ok(r.x0 === 5 && r.y0 === 5 && r.x1 === 45 && r.y1 === 15, 'Auswahl: Rechteck in jeder Richtung aufgezogen');
+  ok(JSON.stringify(K.selectInRect(objs, r, 0.5, false)) === '["p1","p2","s1"]', 'Auswahl: nur ganz umschlossene Objekte (Bogen und lange Strecke ragen heraus)', K.selectInRect(objs, r, 0.5, false));
+  ok(K.selectInRect(objs, { x0: -60, y0: -5, x1: 60, y1: 5 }, 0.5, false).includes('g1'), 'Auswahl: Ausgangsfigur auf freiem Blatt wählbar');
+  ok(!K.selectInRect(objs, { x0: -60, y0: -5, x1: 60, y1: 5 }, 0.5, true).includes('g1'), 'Auswahl: Ausgangsfigur auf Aufgabenblatt fest');
+  ok(!K.selectableObj({ type: 'text', m: { plan: true } }, true) && K.selectableObj({ type: 'text', m: { plan: true } }, false), 'Auswahl: Planfigur nur ohne Aufgabe wählbar');
+  ok(K.selectInRect(objs, { x0: 58, y0: 54, x1: 76, y1: 61 }, 0.5, false).includes('t1'), 'Auswahl: Text über seinen Umriss');
+  /* Verschieben */
+  const tr = objs.map(o => K.translateObject(o, 3, -2));
+  ok(tr[0].x === 13 && tr[0].y === 8 && tr[2].x1 === 13 && tr[2].y2 === 8 && tr[3].cx === 13 && tr[3].cy === 8, 'Verschieben: Punkt, Strecke, Bogen');
+  ok(JSON.stringify(tr[4].pts) === JSON.stringify([3, 48, 8, 53, 13, 48]) && tr[5].x === 63, 'Verschieben: Freihand und Text');
+  ok(objs[0].x === 10 && objs[4].pts[0] === 0, 'Verschieben: Original bleibt unverändert');
+  ok(tr[3].m !== objs[3].m && tr[3].m.rs.p[0] === 'p1', 'Verschieben: Markierung kopiert, nicht geteilt');
+  const im = K.translateObject({ id: 'i', type: 'image', x: 1, y: 2, w: 10, h: 10, cr: [0, 0, 1, 1], src: 'x', pw: 1, ph: 1, al: 1 }, 5, 5);
+  ok(im.x === 6 && im.y === 7 && im.w === 10, 'Verschieben: Bild');
+  const pb = K.translateObject({ id: 'pb', type: 'stroke', pts: [0, 0, 10, -10], c: '#000', w: 0.5, al: 1, m: { via: 'parab', p: [0, 0, 0.5] } }, 7, 8);
+  ok(pb.m.p[0] === 7 && pb.m.p[1] === 8 && pb.m.p[2] === 0.5, 'Verschieben: Parabelscheitel wandert mit');
+  /* Ein Rückgängig-Schritt; abgegriffener Radius bleibt nur gültig, wenn A, B passen */
+  let e = K.moveSelectionEntry(objs, ['p1', 'p2', 's1', 'a1'], 5, 5);
+  ok(e.t === 'mod' && e.after.length === 4 && e.after.find(o => o.id === 'a1').m.rs.t === 'taken', 'Verschieben: alles zusammen – Abgreifen bleibt');
+  e = K.moveSelectionEntry(objs, ['p2'], 5, 0);
+  const a1 = e.after.find(o => o.id === 'a1');
+  ok(e.after.length === 2 && a1 && a1.m.rs.t === 'set' && a1.cx === 10 && e.before.some(o => o.id === 'a1'), 'Verschieben: B weg → Bogen „Radius gesetzt“, eigener Eintrag', e.after.map(o => o.id));
+  e = K.moveSelectionEntry(objs, ['p2', 'a1'], 5, 0);
+  ok(e.after.length === 2 && e.after.find(o => o.id === 'a1').m.rs.t === 'set' && e.after.find(o => o.id === 'a1').cx === 15, 'Verschieben: Bogen mit verschoben, Radius passt nicht mehr');
+  ok(K.moveSelectionEntry(objs, ['nix'], 1, 1) === null, 'Verschieben: leere Auswahl');
+  const list = objs.map(o => Object.assign({}, o)), h = new K.History(10);
+  e = K.moveSelectionEntry(list, ['p1', 's1'], 2, 2); K.applyEntry(list, e); h.push(e);
+  ok(list[0].x === 12 && list[2].x1 === 12 && list[1].x === 40, 'Verschieben: angewendet');
+  h.undo(list);
+  ok(list[0].x === 10 && list[2].x1 === 10 && list.length === objs.length, 'Verschieben: Rückgängig stellt her');
+  /* Duplizieren */
+  const d = K.duplicateObjects(objs, ['p1', 's1'], 5, 5);
+  ok(d.length === 2 && d.every(o => !('id' in o)) && d[0].x === 15 && d[1].x2 === 45, 'Duplizieren: Kopien ohne Kennung, versetzt');
+}
+
+/* ---------- Freihand-Auswahl (1.0.5) ---------- */
+{
+  const objs = [
+    { id: 'A', type: 'point', x: 0, y: 0, c: '#000' },
+    { id: 'B', type: 'point', x: 40, y: 0, c: '#000' },
+    { id: 'C', type: 'point', x: 40, y: 40, c: '#000' },
+    { id: 'AB', type: 'segment', x1: 0, y1: 0, x2: 40, y2: 0, c: '#000', w: 0.5, al: 1 },
+    { id: 'BC', type: 'segment', x1: 40, y1: 0, x2: 40, y2: 40, c: '#000', w: 0.5, al: 1 },
+    { id: 'k', type: 'arc', cx: 0, cy: 0, r: 10, a0: 0, sweep: 2 * Math.PI, c: '#000', w: 0.5, al: 1 },
+    { id: 'f', type: 'stroke', pts: [5, 30, 15, 35, 25, 30], c: '#000', w: 0.5, al: 1 },
+    { id: 'g', type: 'segment', x1: -30, y1: 50, x2: 60, y2: 50, c: '#000', w: 0.5, al: 1, m: { giv: true } }
+  ];
+  /* L-förmige (nicht konvexe) Schleife um A, B, AB und den Kreis – die Ecke bei C bleibt draußen */
+  const L = [-15, -15, 50, -15, 50, 8, 15, 8, 15, 45, -15, 45];
+  ok(K.insidePoly(L, 0, 0) && !K.insidePoly(L, 40, 40) && !K.insidePoly(L, 30, 30), 'Freihand: Punkt in nicht konvexer Schleife');
+  ok(JSON.stringify(K.selectInPoly(objs, L, 1, false)) === '["A","B","AB","k"]', 'Freihand: nur was ganz drin liegt (BC ragt heraus, Strich halb draußen)', K.selectInPoly(objs, L, 1, false));
+  ok(JSON.stringify(K.selectInRect(objs, { x0: -15, y0: -15, x1: 50, y1: 45 }, 1, false)) === '["A","B","C","AB","BC","k","f"]', 'Freihand: Rechteck über denselben Umriss nähme mehr');
+  /* Schleife muss nicht geschlossen sein – Anfang und Ende gelten als verbunden */
+  const U = [-5, -5, 45, -5, 45, 45, -5, 45];
+  ok(JSON.stringify(K.selectInPoly(objs, U, 1, false)) === '["A","B","C","AB","BC","f"]', 'Freihand: offene Schleife wird geschlossen (Kreis ragt links heraus)', K.selectInPoly(objs, U, 1, false));
+  /* Toleranz: Punkt knapp außerhalb zählt mit */
+  ok(K.objectInPoly(objs[0], [0.5, -10, 10, -10, 10, 10, 0.5, 10], 1) && !K.objectInPoly(objs[0], [3, -10, 10, -10, 10, 10, 3, 10], 1), 'Freihand: 1 mm Toleranz am Rand');
+  ok(K.selectInPoly(objs, [-40, 45, 70, 45, 70, 55, -40, 55], 1, false).includes('g') && !K.selectInPoly(objs, [-40, 45, 70, 45, 70, 55, -40, 55], 1, true).includes('g'), 'Freihand: Ausgangsfigur nur ohne Aufgabe');
+  ok(K.selectInPoly(objs, [0, 0, 10, 10], 1, false).length === 0, 'Freihand: zu kurze Schleife wählt nichts');
+  const sm = K.objectSamples({ type: 'stroke', pts: Array.from({ length: 4000 }, (v, i) => i) });
+  ok(sm.length <= 2 * 402 && sm[sm.length - 1] === 3999, 'Freihand: lange Striche ausgedünnt, Ende geprüft', sm.length);
+  ok(K.objectSamples({ type: 'segment', x1: 0, y1: 0, x2: 100000, y2: 0 }).length === 2 * 401, 'Freihand: lange Strecke höchstens 401 Prüfpunkte');
+}
+
+/* ---------- Koordinatensystem (1.0.5) ---------- */
+{
+  const D = K.AXES_DEFAULT, S = o => Object.assign({}, D, o);
+  ok(K.axesSpecError(D) === null, 'Koordinatensystem: Vorgabe gültig');
+  ok(K.axesSpecError(S({ x0: 1 })) === 'zero' && K.axesSpecError(S({ y1: -1, y0: -5 })) === 'zero', 'Koordinatensystem: 0 muss im Bereich liegen');
+  ok(K.axesSpecError(S({ x0: 5, x1: 5 })) === 'order', 'Koordinatensystem: von < bis');
+  ok(K.axesSpecError(S({ ys: 0 })) === 'step' && K.axesSpecError(S({ xs: -1 })) === 'step', 'Koordinatensystem: Wert je Strich > 0');
+  ok(K.axesSpecError(S({ x0: NaN })) === 'num' && K.axesSpecError(S({ xmm: 7 })) === 'num', 'Koordinatensystem: Zahlen und Strichabstand');
+  ok(K.axesSpecError(S({ x1: 1000, xs: 1 })) === 'ticks', 'Koordinatensystem: zu viele Striche');
+  ok(K.axesSpecError(S({ x0: 0, x1: 150, xs: 1, xmm: 20 })) === 'long', 'Koordinatensystem: zu lang');
+  ok(K.axesSpecError(S({ y0: 0, y1: 0.5, ys: 1 })) === 'ticks', 'Koordinatensystem: kein ganzer Strich');
+  ok(K.axesNum(-2, 1, 'de') === '−2' && K.axesNum(0.5, 0.5, 'de') === '0,5' && K.axesNum(1.5, 0.25, 'en') === '1.50' && K.axesNum(30, 10, 'de') === '30', 'Koordinatensystem: Zahlen mit passenden Stellen', [K.axesNum(-2, 1, 'de'), K.axesNum(1.5, 0.25, 'en')]);
+  ok(K.axesNum(0.1 + 0.2, 0.1, 'de') === '0,3', 'Koordinatensystem: Rundungsrauschen');
+  const ax = K.axesObjects(S({ x0: -2, x1: 6, y0: 0, y1: 100, ys: 10, ymm: 5 }), 20, 40, 'de');
+  ok(ax.every(o => o.m && o.m.giv === true && o.m.ax === true), 'Koordinatensystem: alles Ausgangsfigur mit m.ax');
+  const segs = ax.filter(o => o.type === 'segment'), txts = ax.filter(o => o.type === 'text');
+  const xTicks = segs.filter(o => o.x1 === o.x2 && Math.abs(o.y1 - 40 + 1.2) < 1e-9);
+  ok(xTicks.length === 8 && xTicks.every(o => (o.x1 - 20) % 10 === 0), 'Koordinatensystem: x-Striche je 1 cm (ohne 0)', xTicks.length);
+  const yTicks = segs.filter(o => o.y1 === o.y2 && Math.abs(o.x1 - 20 + 1.2) < 1e-9);
+  ok(yTicks.length === 10 && yTicks.some(o => Math.abs(o.y1 - (40 - 50)) < 1e-9), 'Koordinatensystem: y-Striche je 5 mm für 10er-Schritte');
+  ok(txts.some(o => o.text === '100') && txts.some(o => o.text === '−2') && txts.some(o => o.text === '0') && txts.some(o => o.text === 'x') && txts.some(o => o.text === 'y'), 'Koordinatensystem: Beschriftung', txts.map(o => o.text));
+  ok(txts.some(o => o.text === '10') && txts.some(o => o.text === '50'), 'Koordinatensystem: 5 mm reichen für jede y-Zahl');
+  const dense = K.axesObjects(S({ x0: -10, x1: 10, xmm: 5 }), 0, 0, 'de').filter(o => o.type === 'text' && Math.abs(o.y - 5.2) < 0.01 && o.text !== '0').map(o => o.text);
+  ok(!dense.includes('\u22121') && dense.includes('\u22122') && dense.includes('10') && !dense.includes('9'), 'Koordinatensystem: dichte x-Achse nur jeder 2. Strich beschriftet', dense);
+  const xAxis = segs[0], yAxis = segs[1];
+  ok(xAxis.x1 === 0 && xAxis.y1 === 40 && xAxis.x2 > 80 && yAxis.y1 === 40 && yAxis.y2 < -10, 'Koordinatensystem: Achsen über den Bereich hinaus mit Pfeil');
+  /* Speichern, QR-Link und Beschreibung */
+  const docRaw = { format: 'zirkelwerk', v: 1, objects: ax.map((o, i) => Object.assign({ id: 'z' + i }, o)) };
+  const sd = K.sanitizeDoc(docRaw, 'd', 1);
+  ok(sd.objects.length === ax.length && sd.objects.every(o => o.m && o.m.giv && o.m.ax), 'Koordinatensystem: übersteht das Speichern');
+  const lk = K.parseLink(K.linkForSheet(sd, true)), ld = lk && lk.ok && K.sanitizeDoc(lk.raw, 'q', 1);
+  ok(ld && ld.objects.length === ax.length && ld.objects.every(o => o.m && o.m.ax), 'Koordinatensystem: übersteht den QR-Link', lk && lk.kind);
+  const st = K.describe(sd.objects.concat([{ id: 'pp', type: 'point', x: 30, y: 30, label: 'P', c: '#000' }]), 'de', I18N.de);
+  ok(st[0].text === 'Gegeben ist ein Koordinatensystem.' && st[0].ids.length === ax.length && st.length === 2, 'Koordinatensystem: ein Beschreibungsschritt', st.map(x => x.text));
+  const st2 = K.describe([{ id: 'g', type: 'point', x: 0, y: 0, label: 'A', c: '#000', m: { giv: true } }].concat(sd.objects), 'en', I18N.en);
+  ok(st2.length === 2 && st2[0].text === 'The starting figure is given.' && st2[1].text === 'A coordinate system is given.', 'Koordinatensystem: getrennt von einer Ausgangsfigur', st2.map(x => x.text));
+  const st3 = K.describe(sd.objects.concat([{ id: 'p', type: 'point', x: 30, y: 40, label: 'P', c: '#000' }, { id: 'q', type: 'point', x: 20, y: 40, label: 'Q', c: '#000' }]), 'de', I18N.de);
+  ok(st3[1].text === 'Zeichne einen Punkt P.' && st3[2].text === 'Zeichne einen Punkt Q.', 'Koordinatensystem: Punkt auf einem Achsenstrich ist kein Schnittpunkt', st3.map(x => x.text));
+  ok(K.intersections(sd.objects).length >= 18, 'Koordinatensystem: Striche schneiden die Achsen (Fangpunkte)');
 }
 
 /* ---------- Ausgabe ---------- */

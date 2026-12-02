@@ -1605,6 +1605,89 @@ async function main() {
       });
       ok(ct.every(c => c >= 4.5), 'Großansicht dunkel: Falten/Farben gut lesbar (Kontrast ≥ 4,5)', ct);
     }
+    /* ---------- 1.0.5: Auswahl, Verschieben, Als Bild, Koordinatensystem ---------- */
+    {
+      await page.evaluate(async () => { await newSheet(); });
+      await page.waitForFunction(() => window.__zw.doc && window.__zw.doc.objects.length === 0);
+      await page.evaluate(() => { selectTool('point'); });
+      await stroke(page, 'pen', [[0, 0]]); await stroke(page, 'pen', [[30, 0]]); await stroke(page, 'pen', [[60, 20]]);
+      await page.evaluate(() => selectTool('pencil'));
+      await stroke(page, 'pen', line([0, 10], [20, 10], 6));
+      await page.click('.tool[data-tool="select"]');
+      ok(await page.evaluate(() => S.selMode === 'free' && document.querySelector('.tool.active [data-icon]').dataset.icon === 'lasso'), 'Auswahl: Freihand ist Standard (Schleifen-Symbol)');
+      /* Freihand: Schleife um A, B und den Strich – nicht geschlossen, C bleibt draußen */
+      await stroke(page, 'pen', [...line([-5, -5], [35, -5], 4), ...line([35, -5], [35, 15], 3), ...line([35, 15], [-5, 15], 4)]);
+      ok(await page.evaluate(() => !document.getElementById('selBar').hidden && document.getElementById('selCount').textContent === '3 ausgewählt'), 'Auswahl: Rechteck wählt A, B und den Strich (C liegt außerhalb)', await page.textContent('#selCount'));
+      /* Ziehen: A rastet auf C ein, B und der Strich wandern gleich weit mit */
+      await stroke(page, 'pen', line([0, 0], [59, 19], 8));
+      let o = await objs(page);
+      ok(near(o[0].x, 60, 1e-6) && near(o[0].y, 20, 1e-6) && near(o[1].x, 90, 1e-6) && near(o[3].pts[0], 60, 1e-6) && near(o[2].x, 60, 1e-6) && near(o[0].x, o[2].x, 1e-9) && near(o[0].y, o[2].y, 1e-9), 'Auswahl verschieben: rastet am Punkt ein, alles zusammen', [o[0].x, o[0].y, o[1].x]);
+      await page.click('#btnUndo');
+      o = await objs(page);
+      ok(near(o[0].x, 0, 1e-6) && near(o[1].x, 30, 1e-6) && near(o[3].pts[0], 0, 1e-6), 'Auswahl verschieben: ein Rückgängig-Schritt');
+      await page.click('#selBar >> text=Duplizieren');
+      ok(await page.evaluate(() => window.__zw.doc.objects.length === 7 && document.getElementById('selCount').textContent === '3 ausgewählt'), 'Duplizieren: Kopien sind danach ausgewählt');
+      await page.click('#selBar >> text=Löschen');
+      ok(await page.evaluate(() => window.__zw.doc.objects.length === 4 && document.getElementById('selBar').hidden), 'Löschen der Auswahl');
+      /* Antippen wählt ein Objekt; Escape und Werkzeugwechsel heben auf */
+      await stroke(page, 'pen', [[60, 20]]);
+      ok(await page.textContent('#selCount') === '1 ausgewählt', 'Auswahl: Antippen wählt einen Punkt');
+      /* Finger im Stift-Modus: im Rahmen verschieben, daneben das Blatt */
+      await stroke(page, 'touch', line([60, 20], [70, 30], 4), 11);
+      o = await objs(page);
+      ok(near(o.find(x => x.label === 'C').x, 70, 1e-6), 'Auswahl: Finger verschiebt im Rahmen (Stift-Modus)');
+      const v0 = await page.evaluate(() => [window.__zw.view.ox, window.__zw.view.oy]);
+      await stroke(page, 'touch', line([150, 120], [130, 100], 4), 11);
+      const v1 = await page.evaluate(() => [window.__zw.view.ox, window.__zw.view.oy]);
+      ok(v0[0] !== v1[0] && near((await objs(page)).find(x => x.label === 'C').x, 70, 1e-6), 'Auswahl: Finger daneben verschiebt das Blatt');
+      await page.keyboard.press('Escape');
+      ok(await page.evaluate(() => document.getElementById('selBar').hidden), 'Auswahl: Escape hebt auf');
+      /* Als Bild: PNG der Auswahl (im Browser in die Zwischenablage) */
+      /* Zweites Antippen: Rechteck; ein drittes wieder Freihand */
+      await page.click('.tool[data-tool="select"]');
+      ok(await page.evaluate(() => S.selMode === 'rect' && document.querySelector('.tool.active [data-icon]').dataset.icon === 'select' && /Rechteck/.test(document.getElementById('toast').textContent)), 'Auswahl: zweites Antippen schaltet auf Rechteck');
+      await stroke(page, 'pen', line([-5, -5], [35, 15], 5));
+      ok(await page.textContent('#selCount') === '3 ausgewählt', 'Auswahl: Rechteck wählt A, B und den Strich');
+      await page.click('.tool[data-tool="select"]');
+      ok(await page.evaluate(() => S.selMode === 'free' && JSON.parse(localStorage.getItem('zw.settings')).selMode === 'free'), 'Auswahl: drittes Antippen wieder Freihand (gespeichert)');
+      ok(await page.textContent('#selCount') === '3 ausgewählt', 'Auswahl: Umschalten behält die Auswahl');
+      await stroke(page, 'pen', [...line([-5, -5], [75, -5], 4), ...line([75, -5], [75, 35], 3), ...line([75, 35], [-5, 35], 4)]);
+      const png = await page.evaluate(() => { const cv = selectionCanvas(selObjects(), true); return cv && [cv.width, cv.height, cv.toDataURL('image/png').length]; });
+      ok(png && png[0] > 900 && png[0] <= 4096 && png[2] > 5000, 'Als Bild: PNG in Druckqualität', png);
+      await page.click('#selImage');
+      ok(await page.textContent('#dialogTitle') === 'Auswahl als Bild', 'Als Bild: Wahl mit/ohne Karo');
+      await page.click('#dialogButtons .btn >> text=Ohne Karo (durchsichtig)');
+      await page.waitForFunction(() => /kopiert|nicht/.test(document.getElementById('toast').textContent), null, { timeout: 5000 }).catch(() => {});
+      ok(await page.textContent('#toast') === 'Bild in die Zwischenablage kopiert.', 'Als Bild: in der Zwischenablage', await page.textContent('#toast'));
+      await page.evaluate(() => selectTool('pencil'));
+      ok(await page.evaluate(() => document.getElementById('selBar').hidden), 'Auswahl: Werkzeugwechsel hebt auf');
+      /* Aufgabenblatt: Ausgangsfigur bleibt fest */
+      ok(await page.evaluate(() => { const d = window.__zw.doc; d.task = { kind: 'msk', given: {} }; d.objects[0].m = { giv: true };
+        const ids = selectInRect(d.objects, { x0: -100, y0: -100, x1: 200, y1: 200 }, 1, true); d.task = null; delete d.objects[0].m; return !ids.includes(d.objects[0].id) && ids.length === d.objects.length - 1; }), 'Auswahl: Ausgangsfigur einer Aufgabe nicht wählbar');
+      /* Koordinatensystem: Fehler zeigt Hinweis, Eingaben bleiben; danach in dieses Blatt (ganz vorn) */
+      await page.click('#btnSheets'); await page.click('#btnAxes');
+      await page.waitForSelector('#ax_x0');
+      await page.fill('#ax_x0', '2');
+      await page.click('#dialogButtons .btn >> text=In dieses Blatt');
+      await page.waitForSelector('#ax_x0');
+      ok(await page.textContent('#toast') === 'Der Bereich jeder Achse muss die 0 enthalten.' && await page.inputValue('#ax_x0') === '2', 'Koordinatensystem: Fehler, Eingabe bleibt stehen');
+      await page.fill('#ax_x0', '-2'); await page.fill('#ax_y0', '0'); await page.fill('#ax_y1', '100'); await page.fill('#ax_ys', '10'); await page.selectOption('#ax_ymm', '5');
+      await page.click('#dialogButtons .btn >> text=In dieses Blatt');
+      await page.waitForFunction(() => document.getElementById('dialog').hidden);
+      o = await objs(page);
+      const nAx = o.filter(x => x.m && x.m.ax).length;
+      ok(nAx > 20 && o.slice(0, nAx).every(x => x.m && x.m.ax) && o.some(x => x.text === '100'), 'Koordinatensystem: eingefügt, ganz vorn (unter der Zeichnung)', nAx);
+      ok(await page.evaluate(() => window.__zw.steps()[0].text === 'Gegeben ist ein Koordinatensystem.'), 'Koordinatensystem: erster Beschreibungsschritt');
+      await page.click('#btnUndo');
+      ok((await objs(page)).every(x => !(x.m && x.m.ax)), 'Koordinatensystem: ein Rückgängig-Schritt');
+      /* Als neues Blatt */
+      await page.click('#btnSheets'); await page.click('#btnAxes');
+      await page.waitForSelector('#ax_x0');
+      ok(await page.inputValue('#ax_y1') === '100', 'Koordinatensystem: letzte Eingaben gemerkt');
+      await page.click('#dialogButtons .btn >> text=Neues Blatt');
+      await page.waitForFunction(() => window.__zw.doc.name === 'Koordinatensystem');
+      ok(await page.evaluate(() => window.__zw.doc.objects.every(x => x.m && x.m.giv && x.m.ax) && document.getElementById('sheetsPanel').hidden), 'Koordinatensystem: neues Blatt');
+    }
     /* 1.0.4: Mit Vollversion nirgends ein Schloss, und der Hinweis „Blätter aufheben?" zählt nie –
        obwohl der Hauptteil Blätter oft leert und löscht */
     ok(await page.evaluate(() => document.querySelectorAll('.locked').length === 0 && window.__zw.S.keepHintN === 0), 'Gekauft: keine Schlösser, kein Hinweis „Blätter aufheben?"', await page.evaluate(() => [document.querySelectorAll('.locked').length, window.__zw.S.keepHintN]));
@@ -1623,6 +1706,18 @@ async function main() {
         const locks = await fp.evaluate(ids => ids.filter(id => !document.getElementById(id).classList.contains('locked')), LOCK_IDS);
         ok(locks.length === 0, 'Kostenlos: Schloss an Präsentieren, Beschreibung, Video, Abgaben, Labor-QR (gleich beim Start)', locks);
         ok(await fp.evaluate(() => getComputedStyle(document.getElementById('btnPresent'), '::after').content.includes('🔒')), 'Kostenlos: Schloss in der Kopfleiste sichtbar');
+        /* 1.0.5: Als Bild und Koordinatensystem gehören zur Vollversion; Auswählen ist frei */
+        ok(await fp.evaluate(() => document.getElementById('btnAxes').classList.contains('locked')), 'Kostenlos: Schloss am Koordinatensystem');
+        await fp.evaluate(() => { openAxesDialog(); });
+        await fp.waitForFunction(() => !document.getElementById('dialog').hidden);
+        ok((await dlg()).msg.includes('Koordinatensystem gehört zur Vollversion'), 'Kostenlos: Koordinatensystem → Hinweis');
+        await later();
+        await fp.evaluate(() => { window.__zw.doc.objects.push({ id: 'z1', type: 'point', x: 0, y: 0, label: 'Z', c: '#000' }); setSelection(['z1']); });
+        ok(await fp.evaluate(() => document.getElementById('selImage').classList.contains('locked')), 'Kostenlos: Schloss an „Als Bild“');
+        await fp.click('#selImage');
+        ok((await dlg()).msg.includes('Auswählen, Verschieben und Duplizieren können alle'), 'Kostenlos: Als Bild → Hinweis');
+        await later();
+        await fp.evaluate(() => { clearSelection(); window.__zw.doc.objects.length = 0; });
         await fp.evaluate(() => { openShareMenu(); });
         await fp.waitForSelector('#dialog:not([hidden])');
         const sm = await fp.evaluate(() => [...document.querySelectorAll('#dialogButtons .btn')].map(b => [b.textContent.trim(), b.classList.contains('locked'), b.getAttribute('aria-label') || '']));

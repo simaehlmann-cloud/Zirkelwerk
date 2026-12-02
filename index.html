@@ -170,6 +170,10 @@ body.tools-right #stage { left: 0; right: calc(var(--tool-w) + env(safe-area-ins
 /* Bild bearbeiten: Leiste oben mittig über dem Blatt */
 .img-bar { left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; }
 .img-bar button { padding: 0 14px; }
+/* Wie #taskBar (1.0.1): mit left: 50% + translate wäre sie höchstens halb so breit und bräche auf dem Handy Wort für Wort um */
+.sel-bar { left: 12px; right: 12px; transform: none; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; flex-wrap: wrap; justify-content: center; }
+.sel-count { padding: 0 8px; color: rgba(255, 255, 255, .72); font-size: 14px; white-space: nowrap; }
+@media (max-width: 500px) { .sel-count { display: none; } }
 
 /* ---------------- Farbwahl ---------------- */
 .pop {
@@ -322,6 +326,11 @@ body.kb .panel { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%
 #dialogInput:focus { outline: none; border-color: var(--accent); }
 #dialogExtra:empty { display: none; }
 #dialogExtra { margin-bottom: 14px; }
+.axes-form fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; padding: 6px 10px 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.axes-form legend { font-weight: 600; padding: 0 4px; }
+.axes-form label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.axes-form input, .axes-form select { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); min-width: 0; }
+.axes-form .hint { margin: 0; }
 #dialogButtons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 #dialogButtons.menu { flex-direction: column; align-items: stretch; }
 #dialogButtons.menu .btn { justify-content: flex-start; gap: 12px; }
@@ -579,6 +588,7 @@ body.present #pbPillStatus { font-size: 18px; }
   <button class="tool" data-tool="pencil" onclick="selectTool('pencil')" data-i18n-aria="toolPencil"><span data-icon="pencil"></span><span class="lb" data-i18n="toolPencil">Bleistift</span></button>
   <button class="tool" data-tool="marker" onclick="selectTool('marker')" data-i18n-aria="toolMarker"><span data-icon="marker"></span><span class="lb" data-i18n="toolMarker">Marker</span></button>
   <button class="tool" data-tool="eraser" onclick="selectTool('eraser')" data-i18n-aria="toolEraser"><span data-icon="eraser"></span><span class="lb" data-i18n="toolEraser">Radierer</span></button>
+  <button class="tool" data-tool="select" onclick="selectTool('select')" data-i18n-aria="toolSelect"><span data-icon="select"></span><span class="lb" data-i18n="toolSelect">Auswahl</span></button>
   <div class="sep"></div>
   <button class="tool" data-tool="point" onclick="selectTool('point')" data-i18n-aria="toolPoint"><span data-icon="point"></span><span class="lb" data-i18n="toolPoint">Punkt</span></button>
   <button class="tool" data-tool="text" onclick="selectTool('text')" data-i18n-aria="toolText"><span data-icon="text"></span><span class="lb" data-i18n="toolText">Text</span></button>
@@ -599,6 +609,13 @@ body.present #pbPillStatus { font-size: 18px; }
     <button id="imgFade" onclick="toggleImageFade()" data-i18n="imgFade">Blass</button>
     <button onclick="deleteSelectedImage()" data-i18n="btnDelete">Löschen</button>
     <button class="on" onclick="deselectImage()" data-i18n="imgDone">Fertig</button>
+  </div>
+  <div id="selBar" class="chip img-bar sel-bar" hidden>
+    <span id="selCount" class="sel-count"></span>
+    <button id="selImage" onclick="exportSelectionImage()" data-i18n="selImage">Als Bild</button>
+    <button onclick="duplicateSelection()" data-i18n="selDup">Duplizieren</button>
+    <button onclick="deleteSelection()" data-i18n="btnDelete">Löschen</button>
+    <button class="on" onclick="clearSelection()" data-i18n="imgDone">Fertig</button>
   </div>
   <div id="taskBar" hidden>
     <span id="taskText"></span>
@@ -677,6 +694,7 @@ body.present #pbPillStatus { font-size: 18px; }
     <div class="body">
       <div class="toolbar-row">
         <button class="btn primary" onclick="newSheet()"><span data-icon="plus"></span><span data-i18n="btnNewSheet">Neues Blatt</span></button>
+        <button class="btn" id="btnAxes" onclick="openAxesDialog()"><span data-icon="axes"></span><span data-i18n="btnAxes">Koordinatensystem</span></button>
         <button class="btn" onclick="importSheet()"><span data-icon="import"></span><span data-i18n="btnImport">Importieren</span></button>
         <button class="btn" id="btnBackup" onclick="openBackup()"><span data-icon="backup"></span><span data-i18n="btnBackup">Sicherung</span></button>
         <button class="btn" id="btnResults" onclick="openResults()"><span data-icon="inbox"></span><span data-i18n="btnResults">Abgaben</span></button>
@@ -930,6 +948,8 @@ body.present #pbPillStatus { font-size: 18px; }
       <div class="help-item"><div class="ic" data-icon="lab"></div><div><strong data-i18n="helpExT">Übungen</strong><p data-i18n="helpEx">Im Labor unter „Übungen“.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="point"></div><div><strong data-i18n="helpPointT">Punkte und Beschriftung</strong><p data-i18n="helpPoint">Punkte rasten an Schnittpunkten ein und werden automatisch benannt. Tippe einen Punkt erneut an, um ihn umzubenennen. Die Beschriftung lässt sich mit dem Punkt-Werkzeug um den Punkt herumziehen. Lange drücken verschiebt einen frei gesetzten Punkt – Strecken ziehen mit; konstruierte Punkte liegen fest. Texte greifst du mit dem Text-Werkzeug und ziehst sie an eine neue Stelle.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="eraser"></div><div><strong data-i18n="helpEraserT">Radierer</strong><p data-i18n="helpEraser">Antippen löscht genau ein Objekt – rot markiert, solange der Finger liegt; Punkte haben Vorrang vor Linien. Wischen radiert nur das berührte Stück aus Strecken, Kreisbögen und Strichen.</p></div></div>
+      <div class="help-item"><div class="ic" data-icon="select"></div><div><strong data-i18n="helpSelectT">Auswahl</strong><p data-i18n="helpSelect"></p></div></div>
+      <div class="help-item"><div class="ic" data-icon="axes"></div><div><strong data-i18n="helpAxesT">Koordinatensystem</strong><p data-i18n="helpAxes"></p></div></div>
       <div class="help-item"><div class="ic" data-icon="image"></div><div><strong data-i18n="helpImageT">Bilder auf dem Blatt</strong><p data-i18n="helpImage">Das Bild-Symbol oben legt ein Foto oder eine Bilddatei aufs Blatt, z. B. eine Aufgabe aus dem Buch. Ecken ziehen ändert die Größe, Kanten ziehen schneidet zu, „Blass“ macht es durchscheinend. „Fertig“ heftet es fest – mit der Hand antippen, um es wieder zu bearbeiten. Bilder kommen mit ins PDF, aber nicht in QR-Codes.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="backup"></div><div><strong data-i18n="helpBackupT">Sichern und Ordner</strong><p data-i18n="helpBackup">Unter „Meine Blätter → Sicherung“ speicherst du alle Blätter mit Ordnern und Abgaben in einer Datei, z. B. in iCloud Drive. Wiederherstellen ergänzt fehlende Blätter, ohne etwas zu überschreiben. Über „⋯“ an einem Blatt legst du es in einen Ordner, etwa je Klasse.</p></div></div>
       <div class="help-item"><div class="ic" data-icon="lab"></div><div><strong data-i18n="helpLabT">Labor</strong><p data-i18n="helpLab">Über das Dreieck-Symbol oben: Kongruenzsätze (SSS, SWS, WSW, SsW) oder Grundkonstruktionen (Mittelsenkrechte, Winkelhalbierende, Lot, Parallele, Umkreis, Inkreis, Thaleskreis). „Vorführen“ zeigt die Konstruktion als Animation, „Selbst konstruieren“ stellt die Aufgabe. Die Glühbirne gibt Hilfe in vier Stufen, „Prüfen“ sagt nicht nur ob, sondern warum etwas nicht stimmt.</p></div></div>
@@ -1032,6 +1052,24 @@ const i18n = {
     dir0: 'rechts', dir1: 'rechts unten', dir2: 'unten', dir3: 'links unten', dir4: 'links', dir5: 'links oben', dir6: 'oben', dir7: 'rechts oben',
 
     toolHand: 'Hand', toolPencil: 'Bleistift', toolMarker: 'Marker', toolEraser: 'Radierer',
+    toolSelect: 'Auswahl', selModeFree: 'Freihand', selModeRect: 'Rechteck', msgSelFree: 'Auswahl: Freihand – Schleife um die Objekte ziehen', msgSelRect: 'Auswahl: Rechteck – Rechteck aufziehen', selImage: 'Als Bild', selDup: 'Duplizieren', selCount: '{n} ausgewählt',
+    msgSelNone: 'Nichts ausgewählt – die Objekte müssen ganz innerhalb liegen.',
+    selImageTitle: 'Auswahl als Bild', selImageMsg: 'Das Bild geht an das Teilen-Menü – dort „Kopieren“, „Bild sichern“ oder direkt eine App wie Notability wählen.',
+    selImageGrid: 'Mit Karo', selImageClear: 'Ohne Karo (durchsichtig)', msgImageCopied: 'Bild in die Zwischenablage kopiert.',
+    paywall_image: 'Eine Auswahl als Bild zu kopieren oder zu teilen gehört zur Vollversion. Auswählen, Verschieben und Duplizieren können alle.',
+    helpSelectT: 'Auswahl',
+    helpSelect: 'Mit dem Auswahl-Werkzeug eine Schleife um die Objekte ziehen (Freihand) – gewählt wird alles, was ganz darin liegt. Das Werkzeug noch einmal antippen schaltet auf Rechteck um und zurück. Antippen eines Objekts wählt nur dieses. In den blauen Rahmen greifen und ziehen verschiebt die Auswahl (rastet an Punkten und am Karo ein). Oben: „Als Bild“ (Vollversion) kopiert die Auswahl als Bild, z. B. für Notability; außerdem Duplizieren und Löschen. Auf Aufgabenblättern bleibt die Ausgangsfigur fest.',
+    btnAxes: 'Koordinatensystem', axesTitle: 'Koordinatensystem', axesX: 'x-Achse', axesY: 'y-Achse',
+    axesFrom: 'von', axesTo: 'bis', axesStep: 'Wert je Strich', axesGap: 'Strichabstand', axesName: 'Name',
+    axesHint: 'Der Bereich muss die 0 enthalten. Beispiel: y von 0 bis 100, Wert je Strich 10.',
+    axesNew: 'Neues Blatt', axesHere: 'In dieses Blatt', axesSheetName: 'Koordinatensystem',
+    axesErr_num: 'Bitte in alle Felder eine Zahl eintragen.', axesErr_step: 'Der Wert je Strich muss größer als 0 sein.',
+    axesErr_order: '„von“ muss kleiner als „bis“ sein.', axesErr_zero: 'Der Bereich jeder Achse muss die 0 enthalten.',
+    axesErr_ticks: 'Zu viele Striche – höchstens {n} je Achse. Bitte einen größeren Wert je Strich wählen.',
+    axesErr_long: 'Die Achse würde länger als 2 m. Bitte einen kleineren Strichabstand oder größeren Wert je Strich wählen.',
+    paywall_axes: 'Die Vorlage Koordinatensystem gehört zur Vollversion.',
+    helpAxesT: 'Koordinatensystem',
+    helpAxes: 'Unter „Meine Blätter → Koordinatensystem“ (Vollversion): Bereich, Wert je Strich und Strichabstand für jede Achse getrennt wählen, z. B. x in 1er-, y in 10er-Schritten. Als neues Blatt oder ins aktuelle Blatt. Die Schnittpunkte der Striche mit den Achsen sind Fangpunkte. Mit dem Auswahl-Werkzeug lässt es sich verschieben.',
     toolPoint: 'Punkt', toolText: 'Text', toolStyle: 'Farbe',
     instRuler: 'Lineal', instGeo: 'Geodreieck', instCompass: 'Zirkel',
     instParab: 'Parabel', ariaParab: 'Parabelschablone',
@@ -1389,7 +1427,7 @@ const i18n = {
     helpLabT: 'Labor: Aufgaben mit Prüfung',
     helpLab: 'Über das Dreieck-Symbol oben: Kongruenzsätze (SSS, SWS, WSW, SsW) oder Grundkonstruktionen (Mittelsenkrechte, Winkelhalbierende, Lot, Parallele, Umkreis, Inkreis, Thaleskreis). „Vorführen" zeigt die Konstruktion als Animation, „Selbst konstruieren" stellt die Aufgabe. Die Glühbirne gibt Hilfe in vier Stufen, „Prüfen" sagt nicht nur ob, sondern warum etwas nicht stimmt.',
     d_plan: 'Fertige eine Planfigur an und markiere die gegebenen Größen.', s_plan: 'Planfigur',
-    d_given: 'Gegeben ist die Ausgangsfigur.', s_given: 'Gegeben', dv_lineN: 'der Geraden {n}',
+    d_given: 'Gegeben ist die Ausgangsfigur.', s_given: 'Gegeben', d_axes: 'Gegeben ist ein Koordinatensystem.', s_axes: 'Koordinatensystem', dv_lineN: 'der Geraden {n}',
     d_say_lot: 'Zeichne mit dem Geodreieck das Lot von P auf die Gerade g.', s_say_lot: 'Lot von P auf g',
     d_say_senk: 'Zeichne mit dem Geodreieck die Senkrechte zu g im Punkt P.', s_say_senk: 'Senkrechte in P',
     d_say_par: 'Zeichne mit dem Geodreieck die Parallele zu g durch P.', s_say_par: 'Parallele durch P',
@@ -1458,6 +1496,24 @@ const i18n = {
     dir0: 'right', dir1: 'bottom right', dir2: 'below', dir3: 'bottom left', dir4: 'left', dir5: 'top left', dir6: 'above', dir7: 'top right',
 
     toolHand: 'Hand', toolPencil: 'Pencil', toolMarker: 'Marker', toolEraser: 'Eraser',
+    toolSelect: 'Select', selModeFree: 'Freeform', selModeRect: 'Rectangle', msgSelFree: 'Select: freeform – draw a loop around the objects', msgSelRect: 'Select: rectangle – drag a rectangle', selImage: 'As picture', selDup: 'Duplicate', selCount: '{n} selected',
+    msgSelNone: 'Nothing selected – the objects must lie completely inside.',
+    selImageTitle: 'Selection as picture', selImageMsg: 'The picture goes to the share menu – choose “Copy”, “Save Image” or an app such as Notability there.',
+    selImageGrid: 'With grid', selImageClear: 'Without grid (transparent)', msgImageCopied: 'Picture copied to the clipboard.',
+    paywall_image: 'Copying or sharing a selection as a picture is part of the full version. Anyone can select, move and duplicate.',
+    helpSelectT: 'Select',
+    helpSelect: 'With the select tool, draw a loop around the objects (freeform) – everything completely inside is selected. Tap the tool again to switch to rectangle and back. Tap an object to select just that one. Grab the blue frame and drag to move the selection (snaps to points and to the grid). At the top: “As picture” (full version) copies the selection as a picture, e.g. for Notability; also Duplicate and Delete. On task sheets the starting figure stays fixed.',
+    btnAxes: 'Coordinate system', axesTitle: 'Coordinate system', axesX: 'x-axis', axesY: 'y-axis',
+    axesFrom: 'from', axesTo: 'to', axesStep: 'Value per tick', axesGap: 'Tick spacing', axesName: 'Name',
+    axesHint: 'The range must include 0. Example: y from 0 to 100, value per tick 10.',
+    axesNew: 'New sheet', axesHere: 'Into this sheet', axesSheetName: 'Coordinate system',
+    axesErr_num: 'Please enter a number in every field.', axesErr_step: 'The value per tick must be greater than 0.',
+    axesErr_order: '“from” must be smaller than “to”.', axesErr_zero: 'The range of each axis must include 0.',
+    axesErr_ticks: 'Too many ticks – at most {n} per axis. Please choose a larger value per tick.',
+    axesErr_long: 'The axis would be longer than 2 m. Please choose a smaller tick spacing or a larger value per tick.',
+    paywall_axes: 'The coordinate system template is part of the full version.',
+    helpAxesT: 'Coordinate system',
+    helpAxes: 'Under “My sheets → Coordinate system” (full version): choose range, value per tick and tick spacing separately for each axis, e.g. x in steps of 1, y in steps of 10. As a new sheet or into the current one. Where the ticks cross the axes you get snap points. Move it with the select tool.',
     toolPoint: 'Point', toolText: 'Text', toolStyle: 'Colour',
     instRuler: 'Ruler', instGeo: 'Set square', instCompass: 'Compass',
     instParab: 'Parabola', ariaParab: 'Parabola template',
@@ -1814,7 +1870,7 @@ const i18n = {
     helpLabT: 'Lab: tasks with checking',
     helpLab: 'Use the triangle button at the top: congruence (SSS, SAS, ASA, SSA) or basic constructions (perpendicular bisector, angle bisector, perpendiculars, parallel, circumcircle, incircle, Thales circle). “Demonstrate” shows the construction as an animation, “Construct myself” sets the task. The light bulb gives help in four levels, “Check” says not only whether but why something is wrong.',
     d_plan: 'Sketch a plan figure and mark the given parts.', s_plan: 'Plan figure',
-    d_given: 'The starting figure is given.', s_given: 'Given', dv_lineN: 'the line {n}',
+    d_given: 'The starting figure is given.', s_given: 'Given', d_axes: 'A coordinate system is given.', s_axes: 'Coordinate system', dv_lineN: 'the line {n}',
     d_say_lot: 'Use the set square to draw the perpendicular from P to the line g.', s_say_lot: 'Perpendicular from P to g',
     d_say_senk: 'Use the set square to draw the perpendicular to g at the point P.', s_say_senk: 'Perpendicular at P',
     d_say_par: 'Use the set square to draw the parallel to g through P.', s_say_par: 'Parallel through P',
@@ -2714,7 +2770,7 @@ function cleanRs(rs) {
 const SAY_KEYS = ['lot', 'senk', 'par', 'lotM', 'msk', 'mskAB', 'mskBC', 'whXY', 'wh', 'whA', 'whB', 'umkM', 'inkM', 'thalM', 'thalCircle',
   'xpar', 'xcopy', 'xhexArc', 'xS', 'xpt'];
 function withGiv(o, clean) {
-  if (o.m && o.m.giv === true) clean.m = Object.assign(clean.m || {}, { giv: true });
+  if (o.m && o.m.giv === true) clean.m = Object.assign(clean.m || {}, o.m.ax === true ? { giv: true, ax: true } : { giv: true });
   if (o.m && SAY_KEYS.includes(o.m.say)) clean.m = Object.assign(clean.m || {}, { say: o.m.say });
   return clean;
 }
@@ -2770,7 +2826,7 @@ function sanitizeObject(o, newId) {
       const tx = { id: newId, type: 'text', x: o.x, y: o.y, text, size: cleanNum(o.size, 2, 40, 5), c: col };
       if (o.m && o.m.plan === true) tx.m = { plan: true };
       /* Achsenbeschriftung einer Übung gehört zur Ausgangsfigur */
-      else if (o.m && o.m.giv === true) tx.m = { giv: true };
+      else if (o.m && o.m.giv === true) tx.m = o.m.ax === true ? { giv: true, ax: true } : { giv: true };
       return tx;
     }
     case 'image': {
@@ -3080,6 +3136,186 @@ function boundsOf(objects) {
   }
   return x0 === Infinity ? null : { x0, y0, x1, y1 };
 }
+/* ---------- Auswahl (1.0.5) ----------
+   Rechteck aufziehen → alle Objekte, deren Umriss ganz darin liegt. Auf
+   Blättern mit Aufgabe bleiben Ausgangs- und Planfigur fest (sonst ließe sich
+   die Prüfung aushebeln); auf freien Blättern ist alles wählbar, auch ein
+   Koordinatensystem. */
+function normRect(a, b) { return { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }; }
+function selectableObj(o, hasTask) { return !(hasTask && o.m && (o.m.giv || o.m.plan)); }
+function objectInRect(o, r, tol) {
+  const b = boundsOf([o]);
+  return !!b && b.x0 >= r.x0 - tol && b.x1 <= r.x1 + tol && b.y0 >= r.y0 - tol && b.y1 <= r.y1 + tol;
+}
+function selectInRect(objects, r, tol, hasTask) {
+  return objects.filter(o => selectableObj(o, hasTask) && objectInRect(o, r, tol)).map(o => o.id);
+}
+/* Freihand-Auswahl (Lasso, wie „Freeform" in Notability): Schleife als Liste
+   [x0, y0, x1, y1, …], Anfang und Ende gelten als verbunden. Gewählt wird, was
+   ganz innerhalb liegt – geprüft an Punkten entlang des Objekts (alle 1 mm,
+   höchstens 400); Toleranz tol zählt Punkte knapp neben der Schleife mit. */
+function insidePoly(poly, x, y) {
+  let inside = false;
+  for (let i = 0, n = poly.length / 2, j = n - 1; i < n; j = i++) {
+    const xi = poly[2 * i], yi = poly[2 * i + 1], xj = poly[2 * j], yj = poly[2 * j + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function nearPolyEdge(poly, x, y, tol) {
+  for (let i = 0, n = poly.length / 2, j = n - 1; i < n; j = i++) {
+    if (distToSeg(x, y, poly[2 * j], poly[2 * j + 1], poly[2 * i], poly[2 * i + 1]) <= tol) return true;
+  }
+  return false;
+}
+function objectSamples(o) {
+  const out = [], lineSamples = (x1, y1, x2, y2) => {
+    const n = Math.min(400, Math.max(1, Math.ceil(dist(x1, y1, x2, y2))));
+    for (let i = 0; i <= n; i++) out.push(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n);
+  };
+  switch (o.type) {
+    case 'point': out.push(o.x, o.y); break;
+    case 'segment': lineSamples(o.x1, o.y1, o.x2, o.y2); break;
+    case 'arc': {
+      const sw = Math.abs(o.sweep) >= TAU - 1e-9 ? TAU : o.sweep, n = Math.min(400, Math.max(4, Math.ceil(Math.abs(sw) * o.r)));
+      for (let i = 0; i <= n; i++) { const a = o.a0 + sw * i / n; out.push(o.cx + o.r * Math.cos(a), o.cy + o.r * Math.sin(a)); }
+      break;
+    }
+    case 'stroke': {
+      const m = o.pts.length / 2, step = Math.max(1, Math.ceil(m / 400));
+      for (let i = 0; i < m; i += step) out.push(o.pts[2 * i], o.pts[2 * i + 1]);
+      out.push(o.pts[o.pts.length - 2], o.pts[o.pts.length - 1]);
+      break;
+    }
+    default: {   // Text, Bild: die vier Ecken des Umrisses
+      const b = boundsOf([o]);
+      if (b) out.push(b.x0, b.y0, b.x1, b.y0, b.x1, b.y1, b.x0, b.y1);
+    }
+  }
+  return out;
+}
+function objectInPoly(o, poly, tol) {
+  const sm = objectSamples(o);
+  if (!sm.length) return false;
+  for (let i = 0; i < sm.length; i += 2) {
+    if (!insidePoly(poly, sm[i], sm[i + 1]) && !nearPolyEdge(poly, sm[i], sm[i + 1], tol)) return false;
+  }
+  return true;
+}
+function selectInPoly(objects, poly, tol, hasTask) {
+  if (!poly || poly.length < 6) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < poly.length; i += 2) { x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]); y0 = Math.min(y0, poly[i + 1]); y1 = Math.max(y1, poly[i + 1]); }
+  const box = { x0, y0, x1, y1 };
+  /* Vorfilter über den Umriss der Schleife – teure Prüfung nur für Kandidaten */
+  return objects.filter(o => selectableObj(o, hasTask) && objectInRect(o, box, tol) && objectInPoly(o, poly, tol)).map(o => o.id);
+}
+/* Kopie um (dx|dy) verschoben; Markierungen mit Lage (Parabelscheitel) wandern mit */
+function translateObject(o, dx, dy) {
+  const n = Object.assign({}, o);
+  if (o.m) n.m = JSON.parse(JSON.stringify(o.m));
+  switch (o.type) {
+    case 'point': case 'text': case 'image': n.x = o.x + dx; n.y = o.y + dy; break;
+    case 'segment': n.x1 = o.x1 + dx; n.y1 = o.y1 + dy; n.x2 = o.x2 + dx; n.y2 = o.y2 + dy; break;
+    case 'arc': n.cx = o.cx + dx; n.cy = o.cy + dy; break;
+    case 'stroke': n.pts = o.pts.map((v, i) => v + (i % 2 ? dy : dx)); break;
+  }
+  if (n.m && n.m.via === 'parab' && Array.isArray(n.m.p)) n.m.p = [n.m.p[0] + dx, n.m.p[1] + dy, n.m.p[2]];
+  return n;
+}
+/* Verschieben als ein Rückgängig-Schritt {t:'mod'}. Ein Bogen, dessen Radius
+   „von AB abgegriffen" war, verliert diese Angabe, wenn A und B danach nicht
+   mehr so weit auseinander liegen – sonst stimmte die Beschreibung nicht. */
+function moveSelectionEntry(objects, ids, dx, dy) {
+  const sel = new Set(ids), before = [], after = [], moved = new Map();
+  for (const o of objects) {
+    if (!sel.has(o.id)) continue;
+    const n = translateObject(o, dx, dy);
+    moved.set(o.id, n); before.push(o); after.push(n);
+  }
+  if (!after.length) return null;
+  const pos = id => moved.get(id) || objects.find(o => o.id === id);
+  for (const o of objects) {
+    const cur = moved.get(o.id) || o;
+    if (cur.type !== 'arc' || !cur.m || !cur.m.rs || cur.m.rs.t !== 'taken') continue;
+    const a = pos(cur.m.rs.p[0]), b = pos(cur.m.rs.p[1]);
+    if (a && b && a.type === 'point' && b.type === 'point' && Math.abs(dist(a.x, a.y, b.x, b.y) - cur.r) <= 1e-6) continue;
+    const fixed = Object.assign({}, cur, { m: Object.assign({}, cur.m, { rs: { t: 'set' } }) });
+    if (moved.has(o.id)) { after[after.indexOf(cur)] = fixed; moved.set(o.id, fixed); }
+    else { before.push(o); after.push(fixed); }
+  }
+  return { t: 'mod', before, after };
+}
+/* Kopien (ohne Kennung) – addObjects vergibt neue */
+function duplicateObjects(objects, ids, dx, dy) {
+  const sel = new Set(ids);
+  return objects.filter(o => sel.has(o.id)).map(o => { const n = translateObject(o, dx, dy); delete n.id; return n; });
+}
+
+/* ---------- Koordinatensystem (1.0.5) ----------
+   Vorlage mit frei wählbarem Bereich und eigener Einteilung je Achse:
+   von/bis als Werte, „step" = Wert je Strich, „mm" = Abstand der Striche.
+   Ursprung (ox|oy) in Weltmaß; y zeigt im Heft nach oben. Alle Teile sind
+   Ausgangsfigur (m.giv) mit m.ax – die Beschreibung nennt sie
+   „Koordinatensystem", Wiedergabe zeigt sie sofort. */
+const AXES_MM = [5, 10, 20];
+const AXES_MAX_TICKS = 200, AXES_MAX_LEN = 2000;
+const AXES_DEFAULT = { x0: -5, x1: 5, xs: 1, xmm: 10, y0: -5, y1: 5, ys: 1, ymm: 10, xn: 'x', yn: 'y' };
+function axesSpecError(s) {
+  for (const k of ['x0', 'x1', 'xs', 'y0', 'y1', 'ys', 'xmm', 'ymm']) if (!isNum(s[k]) || Math.abs(s[k]) > 1e9) return 'num';
+  if (!(s.xs > 0) || !(s.ys > 0)) return 'step';
+  if (!AXES_MM.includes(s.xmm) || !AXES_MM.includes(s.ymm)) return 'num';
+  if (!(s.x0 < s.x1) || !(s.y0 < s.y1)) return 'order';
+  if (s.x0 > 0 || s.x1 < 0 || s.y0 > 0 || s.y1 < 0) return 'zero';
+  const nx = (s.x1 - s.x0) / s.xs, ny = (s.y1 - s.y0) / s.ys;
+  if (nx > AXES_MAX_TICKS || ny > AXES_MAX_TICKS) return 'ticks';
+  if (nx * s.xmm > AXES_MAX_LEN || ny * s.ymm > AXES_MAX_LEN) return 'long';
+  if (nx < 1 || ny < 1) return 'ticks';
+  return null;
+}
+/* Zahl für die Achse: so viele Stellen wie die Einteilung, Minus als „−" */
+function axesNum(v, step, lang) {
+  let d = 0;
+  while (d < 6 && Math.abs(Math.round(step * Math.pow(10, d)) - step * Math.pow(10, d)) > 1e-9 * Math.pow(10, d)) d++;
+  return fmtNum(Math.abs(v) < step * 1e-6 ? 0 : v, d, lang).replace(/^-/, '\u2212');
+}
+const AXES_TXT = 3.2;                       // Schriftgröße der Zahlen (mm)
+const axesTextW = s => String(s).length * AXES_TXT * 0.6;
+function axesObjects(s, ox, oy, lang) {
+  const M = { giv: true, ax: true };
+  const seg = (x1, y1, x2, y2, w) => ({ type: 'segment', x1, y1, x2, y2, c: GINK, w, al: 1, m: Object.assign({ via: 'ruler' }, M) });
+  const txt = (x, y, text, size) => ({ type: 'text', x, y, text, size: size || AXES_TXT, c: GINK, m: Object.assign({}, M) });
+  const X = v => ox + v / s.xs * s.xmm, Y = v => oy - v / s.ys * s.ymm;
+  const ext = 6, out = [];
+  const xa = X(s.x0), xb = X(s.x1) + ext, ya = Y(s.y0), yb = Y(s.y1) - ext;
+  out.push(seg(xa, oy, xb, oy, 0.4), seg(ox, ya, ox, yb, 0.4));
+  out.push(seg(xb - 2.2, oy - 1.2, xb, oy, 0.4), seg(xb - 2.2, oy + 1.2, xb, oy, 0.4));
+  out.push(seg(ox - 1.2, yb + 2.2, ox, yb, 0.4), seg(ox + 1.2, yb + 2.2, ox, yb, 0.4));
+  const k0x = Math.ceil(s.x0 / s.xs - 1e-9), k1x = Math.floor(s.x1 / s.xs + 1e-9);
+  const k0y = Math.ceil(s.y0 / s.ys - 1e-9), k1y = Math.floor(s.y1 / s.ys + 1e-9);
+  for (let k = k0x; k <= k1x; k++) if (k) out.push(seg(X(k * s.xs), oy - 1.2, X(k * s.xs), oy + 1.2, 0.3));
+  for (let k = k0y; k <= k1y; k++) if (k) out.push(seg(ox - 1.2, Y(k * s.ys), ox + 1.2, Y(k * s.ys), 0.3));
+  /* Beschriftung: jeder, jeder 2., 5., 10. … Strich – so dicht, wie die Zahlen Platz haben */
+  const every = (gap, need) => { for (const m of [1, 2, 5, 10, 20, 50, 100, 200]) if (m * gap >= need) return m; return 500; };
+  let wx = 0;
+  for (let k = k0x; k <= k1x; k++) wx = Math.max(wx, axesTextW(axesNum(k * s.xs, s.xs, lang)));
+  const mx = every(s.xmm, wx + 1.5), my = every(s.ymm, AXES_TXT + 1);
+  for (let k = k0x; k <= k1x; k++) {
+    if (!k || k % mx) continue;
+    const t = axesNum(k * s.xs, s.xs, lang);
+    out.push(txt(X(k * s.xs) - axesTextW(t) / 2, oy + 2 + AXES_TXT, t));
+  }
+  for (let k = k0y; k <= k1y; k++) {
+    if (!k || k % my) continue;
+    const t = axesNum(k * s.ys, s.ys, lang);
+    out.push(txt(ox - 2 - axesTextW(t), Y(k * s.ys) + AXES_TXT * 0.36, t));
+  }
+  out.push(txt(ox - 2 - axesTextW('0'), oy + 2 + AXES_TXT, '0'));
+  const xn = String(s.xn || '').trim().slice(0, 20), yn = String(s.yn || '').trim().slice(0, 20);
+  if (xn) out.push(txt(xb - String(xn).length * 3.6 * 0.6, oy - 2.6, xn, 3.6));
+  if (yn) out.push(txt(ox + 3, yb + 3.6 * 0.8, yn, 3.6));
+  return out;
+}
 /* ---------- Konstruktionsbeschreibung ---------- */
 /* Aus den Objekten in Entstehungsreihenfolge werden Schritte in Schulsprache
    (Befehlsform). Fast alles wird aus der Geometrie erschlossen – Mittelpunkte,
@@ -3192,7 +3428,9 @@ function describe(objects, lang, T) {
     }
   };
   objects.forEach((g, k) => {
-    if (!isGeo(g)) return;
+    /* Koordinatensystem (m.ax): Achsen und Striche konstruieren nichts – ein Punkt auf der
+       Achse ist kein „Schnittpunkt der Strecke und der Strecke" */
+    if (!isGeo(g) || (g.m && g.m.ax)) return;
     if (g.type === 'segment') {
       const len = dist(g.x1, g.y1, g.x2, g.y2), n = Math.max(1, Math.ceil(len / (GC / 2)));
       for (let j = 0; j <= n; j++) gput(g.x1 + (g.x2 - g.x1) * j / n, g.y1 + (g.y2 - g.y1) * j / n, k);
@@ -3237,8 +3475,10 @@ function describe(objects, lang, T) {
     /* Ausgangsfigur einer Aufgabe: ein Schritt „gegeben", Punkte gelten als bekannt */
     if (o.m && o.m.giv) {
       const last = steps[steps.length - 1];
-      if (last && last.kind === 'given') assign(last, o.id);
-      else push({ kind: 'given', ids: [o.id] });
+      /* Koordinatensystem (m.ax) als eigener Schritt, getrennt von einer Ausgangsfigur */
+      const ax = !!o.m.ax;
+      if (last && last.kind === 'given' && last.ax === ax) assign(last, o.id);
+      else push({ kind: 'given', ids: [o.id], ax });
       return;
     }
     /* Fester Satz (Musterlösungen: Lot, Senkrechte, Parallele) */
@@ -3425,8 +3665,8 @@ function describe(objects, lang, T) {
         st.short = fill('s_plan');
         break;
       case 'given':
-        st.text = fill('d_given');
-        st.short = fill('s_given');
+        st.text = fill(st.ax ? 'd_axes' : 'd_given');
+        st.short = fill(st.ax ? 's_axes' : 's_given');
         break;
       case 'say':
         st.text = fill('d_say_' + st.say);
@@ -5999,7 +6239,7 @@ function linkKey(url) {
 /* =========================================================
    APP – Oberfläche, Eingabe, Speicher
    ========================================================= */
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const BUNDLE_ID = 'de.zirkelwerk.app';
 const PRODUCT_FULL = 'de.zirkelwerk.app.vollversion';
 const SUPPORT_MAIL = 'smaehlmann.appdev@gmail.com';
@@ -6032,12 +6272,12 @@ const DEFAULTS = {
   penOnly: 'auto', penSeen: false, toolbarSide: 'left', ppm: null,
   tool: 'pencil', pencilC: '#3b3f45', pencilW: 0.5, markerC: '#ffd400',
   lastDoc: null, helpSeen: false, calibHint: false, studentName: '', speakSteps: false, fingerHint: false, lastBackup: 0,
-  presentBold: true, rateFirst: 0, rateWins: 0, rateAsked: 0, keepHintN: 0, keepHintAt: 0
+  presentBold: true, rateFirst: 0, rateWins: 0, rateAsked: 0, keepHintN: 0, keepHintAt: 0, selMode: 'free'
 };
 const ENUMS = {
   theme: ['auto', 'light', 'dark'], paper: ['grid', 'blank'], pointStyle: ['cross', 'dot'],
   penOnly: ['auto', 'on', 'off'], toolbarSide: ['left', 'right'],
-  tool: ['hand', 'pencil', 'marker', 'eraser', 'point', 'text'], lang: ['de', 'en']
+  tool: ['hand', 'pencil', 'marker', 'eraser', 'select', 'point', 'text'], lang: ['de', 'en'], selMode: ['free', 'rect']
 };
 
 function loadSettings() {
@@ -6087,6 +6327,7 @@ function applyLanguage() {
   document.title = t('appName');
   updateTitle();
   renderChipsStatic();
+  updateSelModeIcon();
   if (!document.getElementById('settingsPanel').hidden) refreshSettingsUI();
   if (doc) { if (PB.on) PB.steps = currentSteps(); renderProto(); updateTaskBar(); }
   if (!document.getElementById('labPanel').hidden) labRender();
@@ -6148,7 +6389,11 @@ const ICONS = {
   share: '<path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
   present: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20.5h8"/><path d="m10.2 7.8 4.3 2.2-4.3 2.2z" fill="currentColor"/>',
   laser: '<circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/>',
-  bold: '<path d="M4.5 17.5C8 10 12 7 19.5 6.5" stroke-width="4.2"/>'
+  bold: '<path d="M4.5 17.5C8 10 12 7 19.5 6.5" stroke-width="4.2"/>',
+  select: '<path d="M4 8V4h4M12 4h2M4 12v2M4 18v2h2" stroke-dasharray="0"/><path d="M18 4h2v4"/><path d="m11 11 9 3.5-4 1.5-1.5 4z"/>',
+  lasso: '<path d="M11 15.5C6 15.5 3.5 13 3.5 9.8S7 4 11.5 4s8 2.3 8 5.3c0 1.2-.5 2.2-1.5 3" stroke-dasharray="2.6 2.2"/><path d="m11 11 9 3.5-4 1.5-1.5 4z"/>',
+  grid: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/>',
+  axes: '<path d="M3 15h17M17 12.5l3 2.5-3 2.5M8 21V4M5.5 7 8 4l2.5 3"/><path d="M12 13.5v3M16 13.5v3M6.5 11h3"/>'
 };
 function iconSvg(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
@@ -6402,7 +6647,7 @@ function renderBase() {
   if (!doc) return;
   worldTransform(ctx);
   if (PB.on) { const vis = pbVisibleIds(); drawObjects(ctx, visibleObjects(doc.objects.filter(o => vis.has(o.id) || o.type === 'image')), sc(), null); }
-  else drawObjects(ctx, visibleObjects(doc.objects), sc(), null);
+  else drawObjects(ctx, visibleObjects(doc.objects), sc(), selSet);
 }
 
 function drawGrid(ctx) {
@@ -6570,6 +6815,7 @@ function renderOver() {
   if (G && G.ptype === 'touch' && G.kind === 'tmove' && G.moved) drawLoupe(ctx, G.cur);
   const si = selImage();
   if (si) drawImageFrame(ctx, si, k);
+  if (selIds.length || (G && G.kind === 'marq')) drawSelFrame(ctx, k);
   drawLaser(ctx);
 }
 
@@ -7108,6 +7354,9 @@ function startGesture(e, p) {
   const ib = hitInstBody(w, ptype);
   if (ib) return ib.handle ? beginRot1(base, ib.kind, w) : beginMove(base, ib.kind, w);
 
+  /* Auswahl: in den Rahmen greifen verschiebt – auch mit dem Finger im Stift-Modus */
+  if (tool === 'select' && selIds.length && inSelBox(p, ptype)) return beginSelMove(base, w);
+
   /* Stift-Modus: Finger verschieben. Ein kurzer Tipp ohne Bewegung öffnet aber
      Punkt oder Text darunter – dafür muss niemand zum Stift greifen. */
   if (fingerNavOnly && tool !== 'hand') return beginPan(Object.assign(base, { tapTool: tool, tapW: w }), p);
@@ -7115,6 +7364,7 @@ function startGesture(e, p) {
   switch (tool) {
     case 'pencil': case 'marker': return beginDraw(base, w);
     case 'eraser': return beginErase(base, w);
+    case 'select': return beginMarquee(base, w);
     case 'point': return beginPoint(base, w, null);
     case 'text': {
       /* Vorhandenen Text greifen: ziehen verschiebt, antippen bearbeitet */
@@ -7228,6 +7478,8 @@ function moveGesture(p) {
     case 'label': moveLabel(w); break;
     case 'tmove': moveText(w); break;
     case 'img': moveImgEdit(w); break;
+    case 'marq': moveMarquee(w); break;
+    case 'smove': moveSelMove(w); break;
     case 'point':
       if (G.moved && G.holdTimer) { clearTimeout(G.holdTimer); G.holdTimer = null; }
       G.pos = pointPos(w, G); G.snapShow = G.pos.kind !== 'free' ? G.pos : null; break;
@@ -7261,6 +7513,8 @@ function endGesture(p) {
       break;
     case 'laser': laserEnd(); break;
     case 'img': finishImgEdit(g); break;
+    case 'marq': finishMarquee(g); break;
+    case 'smove': finishSelMove(g); break;
     case 'label': finishLabel(g); break;
     case 'move': case 'rot1': lastTouched[g.inst] = performance.now(); scheduleSave(false); break;
     case 'cneedle': case 'clead': scheduleSave(false); break;
@@ -7278,6 +7532,7 @@ function cancelGesture() {
   if (G && G.kind === 'point') clearTimeout(G.holdTimer);
   /* Live verschobene Beschriftung bzw. Punkt zurücklegen – und als geändert
      melden, falls zwischendurch (App im Hintergrund) gespeichert wurde */
+  if (G && G.kind === 'smove') { restoreSelMove(G); G = null; contentChanged(); return; }
   if (G && (G.kind === 'label' || G.kind === 'pmove' || G.kind === 'tmove' || G.kind === 'img')) {
     if (G.kind === 'pmove') restorePointMove(G); else restoreLabel(G);
     G = null; contentChanged(); return;
@@ -7290,6 +7545,7 @@ function cancelGesture() {
 function beginPan(base, p) { G = Object.assign(base, { kind: 'pan', last: p }); }
 function fingerTap(g) {
   const w = g.tapW, tol = mm(tolPx('touch'));
+  if (g.tapTool === 'select') { const hit = selTapTarget(w, 'touch'); setSelection(hit ? [hit.id] : []); return; }
   if (g.tapTool === 'point' || g.tapTool === 'text') {
     const lh = g.tapTool === 'point' ? hitLabel(w, 'touch') : null;
     const hit = lh ? lh.o : topObjectAt(doc.objects, w.x, w.y, tol, [g.tapTool]);
@@ -7326,7 +7582,7 @@ function imageAt(w) {
   }
   return null;
 }
-function selectImage(id) { imgSel = id; updateImgBar(); requestRender(false); }
+function selectImage(id) { clearSelection(); imgSel = id; updateImgBar(); requestRender(false); }
 function deselectImage() { if (!imgSel) return; imgSel = null; updateImgBar(); requestRender(false); }
 function updateImgBar() {
   const bar = document.getElementById('imgBar');
@@ -7451,6 +7707,365 @@ function finishTextMove(g) {
   restoreLabel(g);
   if (!g.moved) { editText(g.o); return; }
   if (now && dist(now.x, now.y, g.o.x, g.o.y) > 0.05) modifyObject(g.o, { x: now.x, y: now.y });
+}
+
+/* ---------- Auswahl (1.0.5) ----------
+   Werkzeug „Auswahl": Rechteck aufziehen wählt alles, was ganz darin liegt;
+   Antippen wählt ein einzelnes Objekt. In den Rahmen greifen und ziehen
+   verschiebt die Auswahl (ein Rückgängig-Schritt, rastet mit einem Punkt
+   oder Endpunkt an anderen Punkten bzw. am Karo ein). Die Leiste oben:
+   Als Bild (Vollversion), Duplizieren, Löschen, Fertig. */
+let selIds = [], selSet = null;
+function selObjects() { return doc && selSet ? doc.objects.filter(o => selSet.has(o.id)) : []; }
+function setSelection(ids) {
+  selIds = ids.slice(); selSet = selIds.length ? new Set(selIds) : null;
+  if (selIds.length && imgSel) deselectImage();
+  updateSelBar(); requestRender(true);
+}
+function clearSelection() { if (!selIds.length) return; setSelection([]); }
+/* Nach Rückgängig, Radieren usw.: nur, was es noch gibt */
+function pruneSelection() {
+  if (!selIds.length || !doc) return;
+  const have = new Set(doc.objects.map(o => o.id)), left = selIds.filter(id => have.has(id));
+  if (left.length !== selIds.length) setSelection(left);
+}
+function updateSelBar() {
+  const bar = document.getElementById('selBar');
+  if (!bar) return;
+  bar.hidden = !selIds.length;
+  const b = document.getElementById('selImage');
+  if (b) { const lk = !canExportImage(); b.classList.toggle('locked', lk); b.setAttribute('aria-label', t('selImage') + (lk ? ' (' + t('setFull') + ')' : '')); }
+  const n = document.getElementById('selCount');
+  if (n) n.textContent = selIds.length ? t('selCount', { n: selIds.length }) : '';
+}
+/* Über objBox: Umrisse von Freihandstrichen sind zwischengespeichert (Rahmen wird bei jeder Bewegung gezeichnet) */
+function selBounds() {
+  let r = null;
+  for (const o of selObjects()) {
+    const b = objBox(o);
+    if (!b) continue;
+    r = r ? { x0: Math.min(r.x0, b.x0), y0: Math.min(r.y0, b.y0), x1: Math.max(r.x1, b.x1), y1: Math.max(r.y1, b.y1) } : Object.assign({}, b);
+  }
+  return r;
+}
+/* Greifbereich in Bildschirmpunkten – bei einem einzelnen Punkt sonst winzig */
+function inSelBox(p, ptype) {
+  const b = selBounds();
+  if (!b) return false;
+  const a = w2s(b.x0, b.y0), c = w2s(b.x1, b.y1), R = ptype === 'touch' ? 18 : 10, minHalf = 22;
+  const mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+  const hx = Math.max((c.x - a.x) / 2 + R, minHalf), hy = Math.max((c.y - a.y) / 2 + R, minHalf);
+  return Math.abs(p.x - mx) <= hx && Math.abs(p.y - my) <= hy;
+}
+/* Ein Objekt unter dem Finger, Punkte und Texte vor Linien (wie der Radierer) */
+function selTapTarget(w, ptype) {
+  const tol = mm(tolPx(ptype)), has = !!(doc && doc.task);
+  return eraseTarget(doc.objects.filter(o => selectableObj(o, has)), w.x, w.y, tol);
+}
+/* Werkzeugsymbol zeigt den Modus: gestricheltes Rechteck oder Schleife */
+function updateSelModeIcon() {
+  const b = [...document.querySelectorAll('.tool[data-tool]')].find(x => x.dataset.tool === 'select');
+  if (!b) return;
+  const ic = b.querySelector('[data-icon]'), name = S.selMode === 'rect' ? 'select' : 'lasso';
+  if (ic && ic.dataset.icon !== name) { const sv = ic.querySelector('svg'); if (sv) sv.remove(); ic.dataset.icon = name; delete ic.dataset.iconDone; applyIcons(b); }
+  const v = t('toolSelect') + ' – ' + t(S.selMode === 'rect' ? 'selModeRect' : 'selModeFree');
+  b.setAttribute('aria-label', v); b.title = v;
+}
+function beginMarquee(base, w) { G = Object.assign(base, { kind: 'marq', a: w, b: w, free: S.selMode !== 'rect', path: [w.x, w.y] }); }
+function moveMarquee(w) {
+  G.b = w;
+  if (G.free) {
+    /* Punkte ab 1,5 Bildschirmpunkten Abstand, höchstens 4000 (lange Schleifen werden ausgedünnt) */
+    const n = G.path.length;
+    if (dist(G.path[n - 2], G.path[n - 1], w.x, w.y) * sc() >= 1.5) {
+      G.path.push(w.x, w.y);
+      if (G.path.length > 8000) G.path = G.path.filter((v, i) => (i >> 1) % 2 === 0 || i >= G.path.length - 2);
+    }
+  }
+  requestRender(false);
+}
+function finishMarquee(g) {
+  if (!g.moved) { const hit = selTapTarget(g.a, g.ptype); setSelection(hit ? [hit.id] : []); return; }
+  if (g.free) g.path.push(g.b.x, g.b.y);
+  const ids = g.free ? selectInPoly(doc.objects, g.path, mm(1), !!doc.task) : selectInRect(doc.objects, normRect(g.a, g.b), mm(1), !!doc.task);
+  setSelection(ids);
+  if (!ids.length) notify(t('msgSelNone'));
+}
+function beginSelMove(base, w) {
+  const objs = selObjects();
+  const orig = new Map(objs.map(o => [o.id, o]));
+  /* Bezugspunkt fürs Einrasten: erster Punkt bzw. Streckenende der Auswahl */
+  let anchor = null;
+  for (const o of objs) {
+    if (o.type === 'point') { anchor = { x: o.x, y: o.y }; break; }
+    if (!anchor && o.type === 'segment') anchor = { x: o.x1, y: o.y1 };
+  }
+  /* Lage im Blatt einmal merken – bei großen Auswahlen sonst quadratisch je Bewegung */
+  const at = new Map();
+  doc.objects.forEach((o, i) => { if (orig.has(o.id)) at.set(o.id, i); });
+  G = Object.assign(base, { kind: 'smove', w0: w, orig, at, anchor, d: { x: 0, y: 0 }, cands: null });
+}
+function selMoveDelta(w) {
+  let dx = w.x - G.w0.x, dy = w.y - G.w0.y;
+  G.snapShow = null;
+  if (!S.snap || !G.anchor) return { x: dx, y: dy };
+  const want = { x: G.anchor.x + dx, y: G.anchor.y + dy }, tol = mm(tolPx(G.ptype));
+  if (!G.cands) {
+    /* Nur Punkte, die nicht mitwandern; bei sehr großen Blättern nur das Karo */
+    const others = doc.objects.filter(o => !G.orig.has(o.id));
+    G.cands = others.length > 3000 ? [] : snapCandidates(others, intersections(others));
+  }
+  const hit = G.cands.length ? findSnap(want.x, want.y, G.cands, tol) : null;
+  if (hit) { G.snapShow = hit; return { x: hit.x - G.anchor.x, y: hit.y - G.anchor.y }; }
+  if (S.paper === 'grid') {
+    const gx = roundTo(want.x, 5), gy = roundTo(want.y, 5);
+    if (dist(gx, gy, want.x, want.y) <= tol * 0.5) { G.snapShow = { x: gx, y: gy }; return { x: gx - G.anchor.x, y: gy - G.anchor.y }; }
+  }
+  return { x: dx, y: dy };
+}
+function moveSelMove(w) {
+  if (!G.moved) return;
+  G.d = selMoveDelta(w);
+  for (const [id, o] of G.orig) {
+    const i = G.at.get(id);
+    if (i != null && doc.objects[i] && doc.objects[i].id === id) doc.objects[i] = translateObject(o, G.d.x, G.d.y);
+  }
+  snapCache = null;
+  requestRender(true);
+}
+function restoreSelMove(g) {
+  for (const [id, o] of g.orig) { let i = g.at.get(id); if (i == null || !doc.objects[i] || doc.objects[i].id !== id) i = indexById(doc.objects, id); if (i >= 0) doc.objects[i] = o; }
+  snapCache = null;
+}
+function finishSelMove(g) {
+  restoreSelMove(g);
+  if (!g.moved || Math.abs(g.d.x) + Math.abs(g.d.y) < 0.01) { requestRender(true); return; }
+  const e = moveSelectionEntry(doc.objects, [...g.orig.keys()], g.d.x, g.d.y);
+  if (!e) return;
+  applyEntry(doc.objects, e);
+  hist.push(e);
+  /* Zirkel steckte in einem verschobenen Punkt: Einstich gilt nicht mehr */
+  const c = doc.inst.compass;
+  if (c.pid && g.orig.has(c.pid)) { c.pid = null; if (c.rs && c.rs.t === 'taken') c.rs = { t: 'set' }; }
+  contentChanged();
+}
+function duplicateSelection() {
+  const objs = selObjects();
+  if (!objs.length) return;
+  const copies = duplicateObjects(doc.objects, selIds, 5, 5);
+  const n0 = doc.objects.length;
+  if (!addObjects(copies)) return;
+  setSelection(doc.objects.slice(n0).map(o => o.id));
+}
+function deleteSelection() {
+  const objs = selObjects();
+  if (!objs.length) return;
+  deleteObjects(objs);
+  clearSelection();
+}
+function drawSelFrame(ctx, k) {
+  ctx.save();
+  if (G && G.kind === 'marq' && G.moved && G.free) {
+    const P = G.path;
+    ctx.beginPath(); ctx.moveTo(P[0], P[1]);
+    for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
+    ctx.lineTo(G.b.x, G.b.y); ctx.closePath();
+    ctx.fillStyle = 'rgba(42, 111, 219, 0.08)'; ctx.fill();
+    ctx.strokeStyle = '#2a6fdb'; ctx.lineWidth = 1.5 / k; ctx.lineJoin = 'round'; ctx.setLineDash([5 / k, 4 / k]);
+    ctx.stroke();
+  } else if (G && G.kind === 'marq' && G.moved) {
+    const r = normRect(G.a, G.b);
+    ctx.fillStyle = 'rgba(42, 111, 219, 0.08)'; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.strokeStyle = '#2a6fdb'; ctx.lineWidth = 1.5 / k; ctx.setLineDash([5 / k, 4 / k]);
+    ctx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  }
+  const b = selIds.length ? selBounds() : null;
+  if (b) {
+    const p = 6 / k;
+    ctx.strokeStyle = '#2a6fdb'; ctx.lineWidth = 2 / k; ctx.setLineDash([6 / k, 4 / k]);
+    ctx.strokeRect(b.x0 - p, b.y0 - p, b.x1 - b.x0 + 2 * p, b.y1 - b.y0 + 2 * p);
+    /* Griff in der Mitte: vier Pfeile = verschieben */
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, a = 7 / k, h = 2.5 / k;
+    ctx.setLineDash([]); ctx.lineWidth = 2 / k; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath(); ctx.arc(cx, cy, 11 / k, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(cx, cy); ctx.lineTo(cx + ux * a, cy + uy * a);
+      ctx.moveTo(cx + ux * a - uy * h - ux * h, cy + uy * a + ux * h - uy * h); ctx.lineTo(cx + ux * a, cy + uy * a);
+      ctx.lineTo(cx + ux * a + uy * h - ux * h, cy + uy * a - ux * h - uy * h);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------- Auswahl als Bild (1.0.5, Vollversion) ----------
+   PNG in Druckqualität (12 Pixel je mm ≈ 300 dpi, höchstens 4096 Pixel je
+   Seite), wahlweise mit Karo oder durchsichtig. Ausgabe über das Teilen-Menü
+   des Systems – dort „Kopieren", „Bild sichern" oder direkt z. B. Notability.
+   Im Browser: in die Zwischenablage, sonst Download. */
+function canExportImage() { return !LIMITS_ACTIVE || Purchase.owned; }
+const PNG_OUT = { ppmm: 12, maxSide: 4096, maxArea: 16e6 };
+function imagesReady(objs) {
+  return Promise.all(objs.filter(o => o.type === 'image').map(o => new Promise(res => {
+    if (imageFor(o.src)) return res();
+    const e = imgCache.get(o.src);
+    if (!e) return res();
+    e.im.addEventListener('load', res, { once: true });
+    e.im.addEventListener('error', res, { once: true });
+    setTimeout(res, 4000);
+  })));
+}
+function selectionCanvas(objs, grid) {
+  const b = boundsOf(objs);
+  if (!b) return null;
+  const wMax = objs.reduce((m, o) => Math.max(m, o.w || 0), 0);
+  const pad = 3 + wMax + (objs.some(o => o.type === 'point' && o.label) ? 7 : objs.some(o => o.type === 'point') ? 2 : 0);
+  const x0 = b.x0 - pad, y0 = b.y0 - pad, w = b.x1 - b.x0 + 2 * pad, h = b.y1 - b.y0 + 2 * pad;
+  const k = Math.min(PNG_OUT.ppmm, PNG_OUT.maxSide / w, PNG_OUT.maxSide / h, Math.sqrt(PNG_OUT.maxArea / (w * h)));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+  const ctx = cv.getContext('2d');
+  if (grid) {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = 'rgba(139, 170, 205, 0.9)'; ctx.lineWidth = Math.max(1, 0.12 * k);
+    ctx.beginPath();
+    for (let x = Math.ceil(x0 / 5) * 5; x <= x0 + w; x += 5) { const s = Math.round((x - x0) * k) + 0.5; ctx.moveTo(s, 0); ctx.lineTo(s, cv.height); }
+    for (let y = Math.ceil(y0 / 5) * 5; y <= y0 + h; y += 5) { const s = Math.round((y - y0) * k) + 0.5; ctx.moveTo(0, s); ctx.lineTo(cv.width, s); }
+    ctx.stroke();
+  }
+  ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  drawObjects(ctx, objs, k, null);
+  return cv;
+}
+async function exportSelectionImage() {
+  if (!doc || !selIds.length) return;
+  if (!canExportImage()) return showPaywall('image');
+  const a = await openDialog({
+    title: t('selImageTitle'), message: t('selImageMsg'), menu: true,
+    buttons: [{ label: t('selImageGrid'), value: 'grid', icon: 'grid' }, { label: t('selImageClear'), value: 'clear', icon: 'image' }, { label: t('btnCancel'), value: null }]
+  });
+  if (!a || !doc) return;
+  const objs = selObjects();
+  if (!objs.length) return;
+  await imagesReady(objs);
+  let cv;
+  try { cv = selectionCanvas(objs, a === 'grid'); } catch (e) { cv = null; }
+  if (!cv) { notify(t('msgExportFailed'), true); return; }
+  const name = safeFileBase(sheetName(doc)) + '.png';
+  /* Browser: Zwischenablage (Promise im ClipboardItem – Safari verlangt das) */
+  if (!window.cordova && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+    const blobP = new Promise((res, rej) => cv.toBlob(bl => bl ? res(bl) : rej(new Error('png')), 'image/png'));
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]); notify(t('msgImageCopied')); return; }
+    catch (e) { /* weiter mit Download */ }
+  }
+  cv.toBlob(bl => { if (!bl) { notify(t('msgExportFailed'), true); return; } deliverFile(name, bl); }, 'image/png');
+}
+
+/* ---------- Koordinatensystem (1.0.5, Vollversion) ----------
+   Dialog: Bereich und Einteilung je Achse, Achsennamen. „Neues Blatt" legt
+   eine Vorlage an (zählt zur Blattgrenze), „In dieses Blatt" fügt es mitten
+   in den sichtbaren Ausschnitt ein (ein Rückgängig-Schritt). Der Ursprung
+   liegt immer auf einer Karoecke, die Striche auf dem Karo (5/10/20 mm). */
+function canUseAxes() { return !LIMITS_ACTIVE || Purchase.owned; }
+let axesLast = null;
+function axesForm(v) {
+  const box = document.createElement('div');
+  box.className = 'axes-form';
+  /* Zahlen schön formatiert; nach einem Fehler stehen die Eingaben als Text darin */
+  const fmt = n => typeof n === 'number' ? fmtNum(n, Math.min(4, (String(n).split('.')[1] || '').length), lang) : String(n);
+  const row = (ax) => {
+    const sec = document.createElement('fieldset');
+    const lg = document.createElement('legend'); lg.textContent = t(ax === 'x' ? 'axesX' : 'axesY'); sec.appendChild(lg);
+    const field = (key, label, val, mode) => {
+      const lab = document.createElement('label');
+      const sp = document.createElement('span'); sp.textContent = label; lab.appendChild(sp);
+      const inp = document.createElement('input');
+      inp.id = 'ax_' + key; inp.value = val; inp.inputMode = mode || 'decimal'; inp.autocomplete = 'off';
+      inp.maxLength = mode === 'text' ? 20 : 12;
+      lab.appendChild(inp); sec.appendChild(lab);
+    };
+    field(ax + '0', t('axesFrom'), fmt(v[ax + '0']));
+    field(ax + '1', t('axesTo'), fmt(v[ax + '1']));
+    field(ax + 's', t('axesStep'), fmt(v[ax + 's']));
+    const lab = document.createElement('label');
+    const sp = document.createElement('span'); sp.textContent = t('axesGap'); lab.appendChild(sp);
+    const sel = document.createElement('select'); sel.id = 'ax_' + ax + 'mm';
+    for (const m of AXES_MM) { const o = document.createElement('option'); o.value = String(m); o.textContent = fmtNum(m / 10, m % 10 ? 1 : 0, lang) + ' cm'; if (m === Number(v[ax + 'mm'])) o.selected = true; sel.appendChild(o); }
+    lab.appendChild(sel); sec.appendChild(lab);
+    field(ax + 'n', t('axesName'), v[ax + 'n'], 'text');
+    return sec;
+  };
+  box.appendChild(row('x')); box.appendChild(row('y'));
+  const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = t('axesHint'); box.appendChild(hint);
+  return box;
+}
+function axesReadForm() {
+  const val = id => { const el = document.getElementById('ax_' + id); return el ? el.value : ''; };
+  const s = {};
+  for (const k of ['x0', 'x1', 'xs', 'y0', 'y1', 'ys']) s[k] = parseNum(String(val(k)));
+  s.xmm = Number(val('xmm')); s.ymm = Number(val('ymm'));
+  s.xn = String(val('xn')).trim().slice(0, 20); s.yn = String(val('yn')).trim().slice(0, 20);
+  return s;
+}
+function axesRawForm() {
+  const v = {};
+  for (const k of ['x0', 'x1', 'xs', 'xmm', 'xn', 'y0', 'y1', 'ys', 'ymm', 'yn']) { const el = document.getElementById('ax_' + k); v[k] = el ? el.value : ''; }
+  return v;
+}
+/* Ausmaße des Koordinatensystems relativ zum Ursprung (mm) */
+function axesExtent(s) {
+  return { x0: s.x0 / s.xs * s.xmm - 4, x1: s.x1 / s.xs * s.xmm + 8, y0: -s.y1 / s.ys * s.ymm - 8, y1: -s.y0 / s.ys * s.ymm + 8 };
+}
+async function openAxesDialog() {
+  if (!doc) return;
+  if (!canUseAxes()) return showPaywall('axes');
+  if (G) cancelGesture();
+  let v = axesLast || Object.assign({}, AXES_DEFAULT);
+  for (;;) {
+    const a = await openDialog({
+      title: t('axesTitle'), extra: axesForm(v),
+      buttons: [{ label: t('btnCancel'), value: null }, { label: t('axesHere'), value: 'here' }, { label: t('axesNew'), value: 'new', kind: 'primary' }]
+    });
+    if (!a || !doc) return;
+    /* openDialog leert das Formular erst beim nächsten Öffnen – hier noch lesbar */
+    const s = axesReadForm();
+    const err = axesSpecError(s);
+    if (err) { v = axesRawForm(); notify(t('axesErr_' + err, { n: AXES_MAX_TICKS }), true); continue; }
+    axesLast = s;
+    if (a === 'new') await axesNewSheet(s); else { closePanel('sheetsPanel'); axesInsertHere(s); }
+    return;
+  }
+}
+function axesInsertHere(s) {
+  const e = axesExtent(s), c = viewCenter();
+  const ox = roundTo(c.x - (e.x0 + e.x1) / 2, 5), oy = roundTo(c.y - (e.y0 + e.y1) / 2, 5);
+  /* Ganz nach vorn: liegt unter der Zeichnung und ist der erste Schritt der Beschreibung */
+  const list = axesObjects(s, ox, oy, lang);
+  if (doc.objects.length + list.length > LIMITS.objects) { notify(t('msgTooMany', { n: LIMITS.objects }), true); return; }
+  const e0 = { t: 'ins', items: list.map((o, i) => ({ obj: Object.assign({ id: 'o' + (doc.seq++) }, o), index: i })) };
+  applyEntry(doc.objects, e0);
+  hist.push(e0);
+  contentChanged();
+  /* Ganz zeigen, wenn es größer als der Ausschnitt ist (nur verkleinern) */
+  const z = Math.min(view.zoom, stageW / ppm / (e.x1 - e.x0 + 20), stageH / ppm / (e.y1 - e.y0 + 20));
+  if (z < view.zoom - 1e-6) { setViewCenter(ox + (e.x0 + e.x1) / 2, oy + (e.y0 + e.y1) / 2, clamp(z, ZOOM_MIN, ZOOM_MAX)); viewChanged(); }
+}
+async function axesNewSheet(s) {
+  await saveNow();
+  if (!canAddSheet(await countSheets())) return showPaywall('sheets');
+  const d = newDoc(uid(), t('axesSheetName'), Date.now());
+  d.folder = cleanFolder(sheetFolder);
+  d.objects = axesObjects(s, 0, 0, lang).map((o, i) => Object.assign({ id: 'o' + (i + 1) }, o));
+  d.seq = d.objects.length + 1;
+  const e = axesExtent(s);
+  const zFit = Math.min(stageW / ppm / (e.x1 - e.x0 + 20), stageH / ppm / (e.y1 - e.y0 + 20));
+  d.view = { cx: (e.x0 + e.x1) / 2, cy: (e.y0 + e.y1) / 2, zoom: clamp(Math.min(startZoom(), zFit), ZOOM_MIN, 1) };
+  d.thumb = makeThumb(d);
+  await dbPut(d);
+  closePanel('sheetsPanel');
+  await loadDoc(d);
 }
 
 /* ---------- Beschriftung ziehen ---------- */
@@ -8108,6 +8723,7 @@ function contentChanged() {
   }
   snapCache = null;
   if (imgSel) updateImgBar();
+  pruneSelection();
   if (hintGhost) { hintGhost = null; requestRender(false); }
   stepsCache = null;
   if (protoOpen()) scheduleProtoRender();
@@ -8222,6 +8838,7 @@ async function loadDoc(d) {
   hist.clear();
   snapCache = null;
   imgSel = null; updateImgBar();
+  selIds = []; selSet = null; updateSelBar();
   contentDirty = false;
   G = null; ptrs.clear();
   setViewCenter(d.view.cx, d.view.cy, d.view.zoom);
@@ -8630,7 +9247,14 @@ function deliverFile(filename, blob, onDone) {
    --------------------------------------------------------- */
 function selectTool(tool) {
   if (!ENUMS.tool.includes(tool)) return;
+  /* Auswahl ein zweites Mal antippen: Freihand ↔ Rechteck (wie in Notability) */
+  if (tool === 'select' && S.tool === 'select' && !G) {
+    S.selMode = S.selMode === 'rect' ? 'free' : 'rect';
+    updateSelModeIcon();
+    notify(t(S.selMode === 'rect' ? 'msgSelRect' : 'msgSelFree'));
+  }
   S.tool = tool; saveSettings();
+  if (tool !== 'select') clearSelection();
   document.querySelectorAll('.tool[data-tool]').forEach(b => {
     const on = b.dataset.tool === tool;
     b.classList.toggle('active', on);
@@ -9030,13 +9654,14 @@ function applySettings() {
 function sel(id, on) { const el = document.getElementById(id); if (el) { el.classList.toggle('sel', !!on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
 /* Schlösser an festen Knöpfen (1.0.4) – sichtbar, bevor man tippt. Die Sperren
    selbst prüfen weiter die can…-Funktionen; Menüs setzen locked beim Öffnen. */
-const LOCKED_BUTTONS = [['btnPresent', () => canPresent()], ['btnDescCopy', () => canDescribe()], ['btnDescShare', () => canDescribe()], ['btnVideo', () => canExportVideo()],
+const LOCKED_BUTTONS = [['btnAxes', () => canUseAxes()], ['btnPresent', () => canPresent()], ['btnDescCopy', () => canDescribe()], ['btnDescShare', () => canDescribe()], ['btnVideo', () => canExportVideo()],
   ['btnResults', () => canCreateQr()], ['btnLabQr', () => canCreateQr()]];
 function updateLocks() {
   for (const [id, can] of LOCKED_BUTTONS) { const e = document.getElementById(id); if (e) e.classList.toggle('locked', !can()); }
 }
 function refreshSettingsUI() {
   updateLocks();
+  updateSelBar();
   sel('choiceLangDe', lang === 'de'); sel('choiceLangEn', lang === 'en');
   sel('choiceThemeAuto', S.theme === 'auto'); sel('choiceThemeLight', S.theme === 'light'); sel('choiceThemeDark', S.theme === 'dark');
   sel('choicePaperGrid', S.paper === 'grid'); sel('choicePaperBlank', S.paper === 'blank');
@@ -9392,6 +10017,7 @@ function pbEnter() {
   const steps = currentSteps();
   if (!steps.length) { notify(t('msgNoSteps')); return false; }
   if (G) cancelGesture();
+  clearSelection();
   closeStylePop();
   const c = viewCenter();
   PB.prevView = { cx: c.x, cy: c.y, zoom: view.zoom };
@@ -11215,7 +11841,8 @@ function onKey(e) {
   }
   if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); }
-  else if (e.key === 'Escape') { if (G) cancelGesture(); closeStylePop(); }
+  else if (e.key === 'Escape') { if (G) cancelGesture(); else clearSelection(); closeStylePop(); }
+  else if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && selIds.length && !G) { e.preventDefault(); deleteSelection(); }
   else if (!mod && (e.key === '+' || e.key === '=')) zoomStep(1);
   else if (!mod && e.key === '-') zoomStep(-1);
   else if (!mod && e.key === '0') zoomReset();
